@@ -1,0 +1,21 @@
+{
+  "name": "bomberman-js",
+  "private": true,
+  "version": "2.0.0",
+  "description": "A small Bomberman (NES) game that runs with plain HTML and JavaScript.",
+  "main": "index.html",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pr0mming/Bomberman-JS.git"
+  },
+  "author": "pr0mming",
+  "bugs": {
+    "url": "https://github.com/pr0mming/Bomberman-JS/issues"
+  },
+  "homepage": "https://github.com/pr0mming/Bomberman-JS#readme",
+  "dependencies": {}
+}
