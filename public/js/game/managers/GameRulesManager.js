@@ -143,8 +143,8 @@ export class GameRulesManager {
                 const { repeatCount } = _timerLose;
                 if (repeatCount <= 0) {
                     this._gameStage.lives--;
-                    // Restart of Game Over
-                    if (this._gameStage.lives >= 0) {
+                    // Restart or Game Over
+                    if (this._gameStage.lives > 0) {
                         this._gameStage.status = GAME_STATUS_ENUM.RESTART;
                     }
                     else {

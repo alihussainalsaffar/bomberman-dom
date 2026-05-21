@@ -127,6 +127,7 @@ export class MapManager {
         this._setUpWalls();
         this._setUpCrossroads();
         this._setUpSpecialObjects();
+        this._storeInitialMapIfNeeded();
         this._setUpMusic();
         this._scene.cameras.main.setBounds(0, 0, this._map.widthInPixels, this._map.heightInPixels);
     }
@@ -180,9 +181,9 @@ export class MapManager {
      * @param addWallSpriteFn it's a callback, this function perform the action of put the sprite (soft wall) on the map
      */
     _validateSavedWalls(addWallSpriteFn) {
-        if (this._gameStage.status === GAME_STATUS_ENUM.LOADED_GAME &&
-            this._savedGame) {
-            this._wallBuilderManager.buildWallsFromArray(this._savedGame.map.walls, addWallSpriteFn);
+        const mapData = this._getMapData();
+        if (mapData) {
+            this._wallBuilderManager.buildWallsFromArray(mapData.walls ?? [], addWallSpriteFn);
         }
         else {
             this._wallBuilderManager.buildWalls(addWallSpriteFn);
@@ -252,10 +253,10 @@ export class MapManager {
      * @returns free position to being used by a sprite
      */
     _getPositionByObject(objectKey, wallDataKey) {
-        if (this._gameStage.status === GAME_STATUS_ENUM.LOADED_GAME &&
-            this._savedGame) {
+        const mapData = this._getMapData();
+        const object = mapData?.[objectKey];
+        if (object) {
             // If is a saved game the position of the element is taken first (from local storage)
-            const object = this._savedGame.map[objectKey];
             // If the element isn't visible it means there is a wall over
             if (!object.isVisible) {
                 // Look up the wall with the position
@@ -282,9 +283,8 @@ export class MapManager {
      * @returns if is visible or not
      */
     _getVisibilityByObject(objectKey) {
-        if (this._gameStage.status === GAME_STATUS_ENUM.LOADED_GAME &&
-            this._savedGame) {
-            const object = this._savedGame.map[objectKey];
+        const object = this._getMapData()?.[objectKey];
+        if (object) {
             return object.isVisible;
         }
         return false;
@@ -321,6 +321,20 @@ export class MapManager {
             ? 'bonus-theme'
             : 'stage-theme';
         this._scene.sound.play(stageSong, { loop: true, volume: 0.5 });
+    }
+    _getMapData() {
+        if (this._gameStage.status === GAME_STATUS_ENUM.LOADED_GAME &&
+            this._savedGame) {
+            return this._savedGame.map;
+        }
+        return this._gameStage.map ?? null;
+    }
+    _storeInitialMapIfNeeded() {
+        if (this._gameStage.stage === GAME_STAGE_ENUM.FINAL_BONUS) {
+            return;
+        }
+        const mapData = this._getMapData();
+        this._gameStage.map = mapData ?? this.getSavedState();
     }
     /**
      * This method returns the walls and elements positions for local storage

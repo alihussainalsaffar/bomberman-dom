@@ -1,4 +1,5 @@
 ﻿import { GameRulesControlManager } from './controls-manager/GameRulesControlManager.js';
+import { PLAYER_STARTING_LIVES } from '../common/helpers/getInitialGameStage.js';
 // Enums
 import { LOCAL_STORAGE_KEYS_ENUM } from '../common/enums/LocalStorageKeysEnum.js';
 import { GAME_STATUS_ENUM } from '../common/enums/GameStatusEnum.js';
@@ -54,7 +55,14 @@ export class SaveGameManager {
     static getLoadedGame() {
         const state = localStorage.getItem(LOCAL_STORAGE_KEYS_ENUM.SAVED_GAME);
         if (state) {
-            return JSON.parse(state);
+            const savedGame = JSON.parse(state);
+            if (savedGame?.gameStage) {
+                const lives = Number(savedGame.gameStage.lives);
+                savedGame.gameStage.lives = Number.isFinite(lives)
+                    ? Math.min(lives, PLAYER_STARTING_LIVES)
+                    : PLAYER_STARTING_LIVES;
+            }
+            return savedGame;
         }
         return null;
     }

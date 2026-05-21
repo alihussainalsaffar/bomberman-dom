@@ -28,9 +28,22 @@ export class ChangeStage extends Scene {
         if (this._gameStage) {
             switch (this._gameStage?.status) {
                 case GAME_STATUS_ENUM.START:
-                case GAME_STATUS_ENUM.RESTART:
                     // This line is important to keep always the same data of the initial stage
                     this._gameStage = getInitialGameStage();
+                    this._prepareUI({
+                        text: this._getStageText(),
+                        delay: 4,
+                        soundKey: 'level-start',
+                        sceneKey: 'Game'
+                    });
+                    break;
+                case GAME_STATUS_ENUM.RESTART:
+                    this._gameStage = {
+                        ...getInitialGameStage(),
+                        stage: this._gameStage.stage,
+                        lives: this._gameStage.lives,
+                        map: this._gameStage.map
+                    };
                     this._prepareUI({
                         text: this._getStageText(),
                         delay: 4,
@@ -57,6 +70,7 @@ export class ChangeStage extends Scene {
                     break;
                 case GAME_STATUS_ENUM.NEXT_STAGE:
                     this._gameStage.stage++;
+                    this._gameStage.map = null;
                     this._prepareUI({
                         text: this._getStageText(),
                         delay: 4,
