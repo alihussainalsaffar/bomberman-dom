@@ -15,6 +15,7 @@ export const GAME_RUNTIME_CONFIG = {
     enemyBaseSpeed: 44,
     bombFuseMs: 2000,
     explosionMs: 480,
+    powerUpDropChance: 0.35,
     startCell: { col: 1, row: 1 }
 };
 

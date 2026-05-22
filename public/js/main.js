@@ -13,12 +13,13 @@ const DIRECTIONS = {
     right: { x: 1, y: 0 }
 };
 const STAGES = [
-    { enemies: 4, powerUp: 'bomb' },
-    { enemies: 5, powerUp: 'flame' },
-    { enemies: 6, powerUp: 'speed' },
-    { enemies: 7, powerUp: 'bomb' },
-    { enemies: 8, powerUp: 'flame' }
+    { enemies: 4 },
+    { enemies: 5 },
+    { enemies: 6 },
+    { enemies: 7 },
+    { enemies: 8 }
 ];
+const POWER_UP_TYPES = ['bomb', 'flame', 'speed'];
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -125,7 +126,7 @@ class VanillaBombermanGame {
         this.accumulator = 0;
         this.timeLeft = config.stageTimeSeconds;
         this.player = null;
-        this.power = null;
+        this.powerUps = [];
         this.door = null;
         this.powerState = this._getDefaultPowerState();
     }
@@ -330,7 +331,7 @@ class VanillaBombermanGame {
         };
         this.softWalls = new Set(this.mapLayout.softWalls);
         this.door = { ...this.mapLayout.door, visible: false };
-        this.power = { ...this.mapLayout.power, visible: false, taken: false };
+        this.powerUps = [];
         this.bombs = [];
         this.explosions = [];
         this.enemies = this.createEnemies();
@@ -344,11 +345,7 @@ class VanillaBombermanGame {
         const hidden = softWalls.slice(10);
         return {
             softWalls,
-            door: this.parseCellKey(hidden[0] ?? softWalls[0]),
-            power: {
-                ...this.parseCellKey(hidden[1] ?? softWalls[1]),
-                type: STAGES[this.stageIndex % STAGES.length].powerUp
-            }
+            door: this.parseCellKey(hidden[0] ?? softWalls[0])
         };
     }
 
@@ -471,9 +468,8 @@ class VanillaBombermanGame {
             if (this.softWalls.delete(key)) {
                 if (cell.col === this.door.col && cell.row === this.door.row) {
                     this.door.visible = true;
-                }
-                if (cell.col === this.power.col && cell.row === this.power.row && !this.power.taken) {
-                    this.power.visible = true;
+                } else {
+                    this.maybeDropPowerUp(cell);
                 }
             }
         }
@@ -531,24 +527,39 @@ class VanillaBombermanGame {
     }
 
     checkPickups() {
-        const playerCell = this.pixelToCell(this.player.x, this.player.y);
-        if (this.power.visible &&
-            !this.power.taken &&
-            playerCell.col === this.power.col &&
-            playerCell.row === this.power.row) {
-            this.power.taken = true;
-            this.power.visible = false;
-            if (this.power.type === 'bomb') {
-                this.powerState.maxBombs++;
-            }
-            if (this.power.type === 'flame') {
-                this.powerState.flameLength++;
-            }
-            if (this.power.type === 'speed') {
-                this.powerState.speed += 20;
-                this.player.speed = this.powerState.speed;
-            }
-            this.score += 250;
+        const pickupIndex = this.powerUps.findIndex((powerUp) => (
+            !this.softWalls.has(this.cellKey(powerUp.col, powerUp.row)) &&
+            this.entityTouchesCell(this.player, powerUp)
+        ));
+        if (pickupIndex < 0) {
+            return;
+        }
+        const [powerUp] = this.powerUps.splice(pickupIndex, 1);
+        this.applyPowerUp(powerUp.type);
+        this.score += 250;
+    }
+
+    maybeDropPowerUp(cell) {
+        if (Math.random() > this.config.powerUpDropChance) {
+            return;
+        }
+        if (this.powerUps.some((powerUp) => powerUp.col === cell.col && powerUp.row === cell.row)) {
+            return;
+        }
+        const type = POWER_UP_TYPES[Math.floor(Math.random() * POWER_UP_TYPES.length)];
+        this.powerUps.push({ col: cell.col, row: cell.row, type });
+    }
+
+    applyPowerUp(type) {
+        if (type === 'bomb') {
+            this.powerState.maxBombs++;
+        }
+        if (type === 'flame') {
+            this.powerState.flameLength++;
+        }
+        if (type === 'speed') {
+            this.powerState.speed += 20;
+            this.player.speed = this.powerState.speed;
         }
     }
 
@@ -859,14 +870,22 @@ class VanillaBombermanGame {
         if (this.door.visible && !this.softWalls.has(this.cellKey(this.door.col, this.door.row))) {
             this.drawImageInCell(this.assets.door, this.door.col, this.door.row, 30);
         }
-        if (this.power.visible && !this.power.taken && !this.softWalls.has(this.cellKey(this.power.col, this.power.row))) {
-            const image = this.power.type === 'flame'
-                ? this.assets.fireUp
-                : this.power.type === 'speed'
-                    ? this.assets.speedUp
-                    : this.assets.bombUp;
-            this.drawImageInCell(image, this.power.col, this.power.row, 30);
+        for (const powerUp of this.powerUps) {
+            if (this.softWalls.has(this.cellKey(powerUp.col, powerUp.row))) {
+                continue;
+            }
+            this.drawImageInCell(this.getPowerUpImage(powerUp.type), powerUp.col, powerUp.row, 30);
         }
+    }
+
+    getPowerUpImage(type) {
+        if (type === 'flame') {
+            return this.assets.fireUp;
+        }
+        if (type === 'speed') {
+            return this.assets.speedUp;
+        }
+        return this.assets.bombUp;
     }
 
     drawSprite(type, col, row, time) {
