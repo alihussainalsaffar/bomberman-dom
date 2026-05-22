@@ -13,6 +13,7 @@ const lobbyConfig = {
   maxPlayers: 4,
   waitMs: 20000,
   countdownMs: 10000,
+  restartMs: 15000,
   startingLives: 3
 };
 
@@ -20,9 +21,14 @@ const clients = new Map();
 const lobby = {
   openedAt: 0,
   countdownStartedAt: 0,
-  started: false
+  started: false,
+  gameSeed: '',
+  gameStageIndex: 0,
+  stageStartedAt: 0,
+  restartAt: 0
 };
 let lobbyTicker = null;
+let matchRestartTimer = null;
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -104,6 +110,7 @@ function handleWebSocketUpgrade(request, socket) {
     socket,
     nickname: '',
     joined: false,
+    playerState: null,
     buffer: Buffer.alloc(0)
   };
 
@@ -232,8 +239,77 @@ function handleClientMessage(client, message) {
     return;
   }
 
+  if (message.type === 'playerState') {
+    const state = cleanPlayerState(message);
+    client.playerState = state;
+    broadcast({
+      type: 'playerState',
+      id: client.id,
+      nickname: client.nickname,
+      ...state
+    });
+    scheduleRestartIfAllPlayersOut();
+    return;
+  }
+
+  if (message.type === 'mapUpdate') {
+    broadcast({
+      type: 'mapUpdate',
+      id: client.id,
+      nickname: client.nickname,
+      ...cleanMapUpdate(message)
+    });
+    return;
+  }
+
+  if (message.type === 'bombPlace') {
+    const bomb = cleanBombPlace(message);
+    if (bomb) {
+      broadcast({
+        type: 'bombPlace',
+        id: randomUUID(),
+        ownerId: client.id,
+        nickname: client.nickname,
+        placedAt: Date.now(),
+        ...bomb
+      });
+    }
+    return;
+  }
+
+  if (message.type === 'enemyState') {
+    broadcast({
+      type: 'enemyState',
+      id: client.id,
+      nickname: client.nickname,
+      stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+      enemies: Array.isArray(message.enemies)
+        ? message.enemies.map(cleanEnemyState).filter(Boolean).slice(0, 12)
+        : []
+    });
+    return;
+  }
+
+  if (message.type === 'stageAdvance') {
+    advanceStage(client, message);
+    return;
+  }
+
   if (message.type === 'playerOut') {
+    client.playerState = {
+      ...(client.playerState ?? {}),
+      lives: 0,
+      out: true
+    };
+    broadcast({
+      type: 'playerState',
+      id: client.id,
+      nickname: client.nickname,
+      lives: 0,
+      out: true
+    });
     broadcastSystem(`${client.nickname} is out`);
+    scheduleRestartIfAllPlayersOut();
   }
 }
 
@@ -274,6 +350,10 @@ function removeClient(client) {
 
   clients.delete(client.socket);
   if (client.joined) {
+    broadcast({
+      type: 'playerLeft',
+      id: client.id
+    });
     broadcastSystem(`${client.nickname} left`);
   }
 
@@ -281,6 +361,11 @@ function removeClient(client) {
     lobby.openedAt = 0;
     lobby.countdownStartedAt = 0;
     lobby.started = false;
+    lobby.gameSeed = '';
+    lobby.gameStageIndex = 0;
+    lobby.stageStartedAt = 0;
+    lobby.restartAt = 0;
+    clearMatchRestartTimer();
     stopLobbyTicker();
     return;
   }
@@ -307,12 +392,92 @@ function evaluateLobby() {
   }
 
   if (lobby.countdownStartedAt && now - lobby.countdownStartedAt >= lobbyConfig.countdownMs) {
-    lobby.started = true;
-    broadcast({
-      type: 'start',
-      players: getPlayerList(),
-      lives: lobbyConfig.startingLives
-    });
+    startMatch(now);
+  }
+}
+
+function startMatch(now = Date.now()) {
+  clearMatchRestartTimer();
+  lobby.started = true;
+  lobby.gameSeed = randomUUID();
+  lobby.gameStageIndex = 0;
+  lobby.stageStartedAt = now;
+  lobby.restartAt = 0;
+
+  for (const client of getJoinedClients()) {
+    client.playerState = {
+      ...(client.playerState ?? {}),
+      lives: lobbyConfig.startingLives,
+      out: false
+    };
+  }
+
+  broadcast({
+    type: 'start',
+    players: getPlayerList(),
+    lives: lobbyConfig.startingLives,
+    seed: lobby.gameSeed,
+    stageIndex: lobby.gameStageIndex,
+    stageStartedAt: lobby.stageStartedAt
+  });
+}
+
+function scheduleRestartIfAllPlayersOut() {
+  if (!lobby.started || lobby.restartAt) {
+    return;
+  }
+
+  const players = getJoinedClients();
+  if (players.length < lobbyConfig.minPlayers) {
+    return;
+  }
+
+  const allOut = players.every((client) => (
+    client.playerState?.out || client.playerState?.lives <= 0
+  ));
+  if (!allOut) {
+    return;
+  }
+
+  lobby.restartAt = Date.now() + lobbyConfig.restartMs;
+  broadcast({
+    type: 'matchOver',
+    players: getPlayerList(),
+    restartAt: lobby.restartAt,
+    delayMs: lobbyConfig.restartMs
+  });
+  broadcastSystem(`All players are out. Restarting in ${Math.ceil(lobbyConfig.restartMs / 1000)} seconds`);
+
+  clearMatchRestartTimer();
+  matchRestartTimer = setTimeout(restartAfterMatchOver, lobbyConfig.restartMs);
+}
+
+function restartAfterMatchOver() {
+  matchRestartTimer = null;
+  if (!lobby.restartAt) {
+    return;
+  }
+
+  lobby.restartAt = 0;
+  if (getJoinedClients().length >= lobbyConfig.minPlayers) {
+    startMatch(Date.now());
+    return;
+  }
+
+  lobby.started = false;
+  lobby.openedAt = getJoinedClients().length > 0 ? Date.now() : 0;
+  lobby.countdownStartedAt = 0;
+  lobby.gameSeed = '';
+  lobby.gameStageIndex = 0;
+  lobby.stageStartedAt = 0;
+  broadcastLobby();
+  startLobbyTicker();
+}
+
+function clearMatchRestartTimer() {
+  if (matchRestartTimer) {
+    clearTimeout(matchRestartTimer);
+    matchRestartTimer = null;
   }
 }
 
@@ -354,7 +519,9 @@ function getLobbySnapshot() {
     maxPlayers: lobbyConfig.maxPlayers,
     waitRemaining,
     countdownRemaining,
-    started: lobby.started
+    started: lobby.started,
+    stageIndex: lobby.gameStageIndex,
+    stageStartedAt: lobby.stageStartedAt
   };
 }
 
@@ -363,10 +530,11 @@ function getJoinedClients() {
 }
 
 function getPlayerList() {
-  return getJoinedClients().map((client) => ({
+  return getJoinedClients().map((client, index) => ({
     id: client.id,
     nickname: client.nickname,
-    lives: lobbyConfig.startingLives
+    spawnIndex: index,
+    lives: client.playerState?.lives ?? lobbyConfig.startingLives
   }));
 }
 
@@ -396,6 +564,133 @@ function cleanMessage(message) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 180);
+}
+
+function advanceStage(client, message) {
+  if (!lobby.started) {
+    return;
+  }
+
+  const maxStages = Math.max(1, Math.trunc(Number(message.maxStages)) || 1);
+  const requestedStage = Math.trunc(Number(message.stageIndex));
+  const expectedStage = lobby.gameStageIndex + 1;
+  const complete = requestedStage >= maxStages;
+
+  if (!complete && requestedStage !== expectedStage) {
+    return;
+  }
+
+  if (complete && requestedStage !== expectedStage) {
+    return;
+  }
+
+  lobby.gameStageIndex = Math.min(expectedStage, maxStages);
+  lobby.stageStartedAt = Date.now();
+
+  const clearedStage = Math.max(1, Math.trunc(Number(message.clearedStage)) || expectedStage);
+  const syncMessage = {
+    type: 'stageSync',
+    stageIndex: lobby.gameStageIndex,
+    stageStartedAt: lobby.stageStartedAt,
+    winner: client.nickname,
+    clearedStage,
+    complete
+  };
+
+  broadcast(syncMessage);
+}
+
+function cleanPlayerState(message) {
+  return {
+    x: cleanNumber(message.x),
+    y: cleanNumber(message.y),
+    direction: cleanDirection(message.direction),
+    moving: Boolean(message.moving),
+    lives: Math.max(0, Math.min(lobbyConfig.startingLives, Number(message.lives) || 0)),
+    out: Boolean(message.out),
+    at: Date.now()
+  };
+}
+
+function cleanMapUpdate(message) {
+  return {
+    stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+    destroyedWalls: Array.isArray(message.destroyedWalls)
+      ? message.destroyedWalls.filter(isCellKey).slice(0, 30)
+      : [],
+    doorVisible: Boolean(message.doorVisible),
+    powerUps: Array.isArray(message.powerUps)
+      ? message.powerUps.map(cleanPowerUp).filter(Boolean).slice(0, 30)
+      : [],
+    removedPowerUps: Array.isArray(message.removedPowerUps)
+      ? message.removedPowerUps.map(cleanCell).filter(Boolean).slice(0, 30)
+      : []
+  };
+}
+
+function cleanBombPlace(message) {
+  const cell = cleanCell(message);
+  if (!cell) {
+    return null;
+  }
+  return {
+    ...cell,
+    stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+    fuseMs: Math.max(600, Math.min(5000, Math.trunc(Number(message.fuseMs)) || 2000))
+  };
+}
+
+function cleanEnemyState(enemy) {
+  const x = cleanNumber(enemy?.x);
+  const y = cleanNumber(enemy?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+  return {
+    x,
+    y,
+    col: Math.max(0, Math.trunc(Number(enemy?.col)) || 0),
+    row: Math.max(0, Math.trunc(Number(enemy?.row)) || 0),
+    targetCol: Math.max(0, Math.trunc(Number(enemy?.targetCol)) || 0),
+    targetRow: Math.max(0, Math.trunc(Number(enemy?.targetRow)) || 0),
+    direction: cleanDirection(enemy?.direction),
+    moving: Boolean(enemy?.moving)
+  };
+}
+
+function cleanPowerUp(powerUp) {
+  const col = Math.trunc(Number(powerUp?.col));
+  const row = Math.trunc(Number(powerUp?.row));
+  const type = String(powerUp?.type || '');
+  if (!Number.isFinite(col) || !Number.isFinite(row) || !['bomb', 'flame', 'speed'].includes(type)) {
+    return null;
+  }
+  return { col, row, type };
+}
+
+function cleanCell(cell) {
+  const col = Math.trunc(Number(cell?.col));
+  const row = Math.trunc(Number(cell?.row));
+  if (!Number.isFinite(col) || !Number.isFinite(row)) {
+    return null;
+  }
+  return { col, row };
+}
+
+function isCellKey(value) {
+  return /^\d+,\d+$/.test(String(value));
+}
+
+function cleanNumber(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    return 0;
+  }
+  return Math.round(number * 10) / 10;
+}
+
+function cleanDirection(direction) {
+  return ['up', 'down', 'left', 'right'].includes(direction) ? direction : 'down';
 }
 
 function broadcastLobby() {

@@ -16,7 +16,13 @@ export const GAME_RUNTIME_CONFIG = {
     bombFuseMs: 2000,
     explosionMs: 480,
     powerUpDropChance: 0.35,
-    startCell: { col: 1, row: 1 }
+    startCell: { col: 1, row: 1, direction: 'down' },
+    multiplayerStartCells: [
+        { col: 1, row: 1, direction: 'down' },
+        { col: 23, row: 11, direction: 'up' },
+        { col: 23, row: 1, direction: 'down' },
+        { col: 1, row: 11, direction: 'up' }
+    ]
 };
 
 export const PERFORMANCE_MONITOR_CONFIG = {

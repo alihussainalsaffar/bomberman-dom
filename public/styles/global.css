@@ -97,7 +97,7 @@ button {
 .multiplayer-card {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 54%;
   width: 440px;
   box-sizing: border-box;
   padding: 24px;
@@ -105,6 +105,10 @@ button {
   border: 4px solid #bdbd16;
   background: #000000;
   box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+#multiplayer-ui[data-state='lobby'] .multiplayer-card {
+  top: 60%;
 }
 
 .multiplayer-card h2 {
