@@ -103,7 +103,7 @@ class VanillaBombermanGame {
                 return;
             }
             if (this.state === 'menu') {
-                this.startNewGame();
+                this.handleMenuPointer(event);
             }
         });
         this.state = 'loading';
@@ -120,6 +120,7 @@ class VanillaBombermanGame {
         this.transitionUntil = 0;
         this.transitionAction = null;
         this.pauseSelection = 0;
+        this.menuSelection = 0;
         this.lastTime = 0;
         this.accumulator = 0;
         this.timeLeft = config.stageTimeSeconds;
@@ -150,12 +151,7 @@ class VanillaBombermanGame {
         }
 
         if (this.state === 'menu') {
-            if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
-                this.startNewGame();
-            }
-            if (this.input.wasPressed(GAME_CONTROLS_CONFIG.continueGame)) {
-                this.loadGame();
-            }
+            this.handleMenuInput();
             return;
         }
 
@@ -222,6 +218,45 @@ class VanillaBombermanGame {
         this.state = 'playing';
         this.showMessage(`STAGE ${this.stageIndex + 1}`, 1400);
         this.input.clearPressed();
+    }
+
+    handleMenuInput() {
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up) ||
+            this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
+            this.menuSelection = this.menuSelection === 0 ? 1 : 0;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.menuSelect) ||
+            this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
+            this.activateMenuSelection();
+        }
+    }
+
+    handleMenuPointer(event) {
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (event.clientX - rect.left) * scaleX;
+        const y = (event.clientY - rect.top) * scaleY;
+        const buttons = this.getMainMenuButtons();
+        const selectedIndex = buttons.findIndex((button) => (
+            x >= button.x &&
+            x <= button.x + button.width &&
+            y >= button.y &&
+            y <= button.y + button.height
+        ));
+        if (selectedIndex < 0) {
+            return;
+        }
+        this.menuSelection = selectedIndex;
+        this.activateMenuSelection();
+    }
+
+    activateMenuSelection() {
+        if (this.menuSelection === 0) {
+            this.startNewGame();
+            return;
+        }
+        this.showMessage('MULTIPLAYER NOT IMPLEMENTED', 1200);
     }
 
     pauseGame() {
@@ -680,9 +715,38 @@ class VanillaBombermanGame {
         else {
             this.drawCenteredText('BOMBERMAN', 46, 165);
         }
-        this.drawCenteredText('Press Enter to Start', 20, 300);
-        this.drawCenteredText('Press C to Continue', 16, 340);
-        this.drawCenteredText('Arrow keys move  |  X bomb  |  S save  |  Esc pause', 13, 420);
+        this.drawMenuButtons();
+        if (this.message && performance.now() < this.messageUntil) {
+            this.drawCenteredText(this.message, 14, 422);
+        }
+    }
+
+    drawMenuButtons() {
+        const buttons = this.getMainMenuButtons();
+        for (let index = 0; index < buttons.length; index++) {
+            const button = buttons[index];
+            const selected = index === this.menuSelection;
+            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
+            this.ctx.fillRect(button.x, button.y, button.width, button.height);
+            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
+            this.ctx.lineWidth = 2;
+            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
+            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
+            this.ctx.font = '20px BitBold, monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
+        }
+        this.ctx.textAlign = 'left';
+        this.ctx.textBaseline = 'alphabetic';
+    }
+
+    getMainMenuButtons() {
+        const x = this.config.width / 2 - 145;
+        return [
+            { label: 'SOLO', x, y: 288, width: 290, height: 46 },
+            { label: 'MULTIPLAYER', x, y: 350, width: 290, height: 46 }
+        ];
     }
 
     renderGame(time) {

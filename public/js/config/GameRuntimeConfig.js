@@ -36,5 +36,6 @@ export const GAME_CONTROLS_CONFIG = {
     saveGame: 'KeyS',
     pause: 'Escape',
     start: 'Enter',
-    continueGame: 'KeyC'
+    continueGame: 'KeyC',
+    menuSelect: 'Enter'
 };
