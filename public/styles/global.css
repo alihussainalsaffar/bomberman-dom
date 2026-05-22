@@ -25,6 +25,7 @@ main {
 }
 
 canvas {
+  box-sizing: border-box;
   border: #bdbd16 solid 5px;
   border-radius: 20px;
   box-shadow:
@@ -44,8 +45,203 @@ button {
 }
 
 #bomberman-container {
+  position: relative;
   width: 1024px;
   height: 580px;
+}
+
+#bomberman-container[data-multiplayer='playing'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1024px) 320px;
+  gap: 16px;
+  width: min(1370px, calc(100vw - 32px));
+  height: auto;
+  align-items: start;
+}
+
+#bomberman-container[data-multiplayer='playing'] canvas {
+  width: 100%;
+  max-width: 1024px;
+  height: auto;
+  justify-self: end;
+}
+
+#multiplayer-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  color: #ffffff;
+}
+
+#bomberman-container[data-multiplayer='playing'] #multiplayer-ui {
+  position: static;
+  inset: auto;
+  width: 320px;
+  height: auto;
+}
+
+#multiplayer-ui[hidden] {
+  display: none;
+}
+
+#multiplayer-ui h2,
+#multiplayer-ui strong,
+#multiplayer-ui p,
+#multiplayer-ui li,
+#multiplayer-ui span,
+#multiplayer-ui input,
+#multiplayer-ui button {
+  font-family: 'BitBold', sans-serif;
+}
+
+.multiplayer-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 440px;
+  box-sizing: border-box;
+  padding: 24px;
+  transform: translate(-50%, -42%);
+  border: 4px solid #bdbd16;
+  background: #000000;
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+.multiplayer-card h2 {
+  margin: 0 0 18px;
+  font-size: 24px;
+  text-align: center;
+}
+
+.multiplayer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.multiplayer-row h2 {
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.multiplayer-row strong,
+.multiplayer-row span {
+  color: #bdbd16;
+  white-space: nowrap;
+}
+
+.multiplayer-form {
+  display: flex;
+  gap: 8px;
+}
+
+.multiplayer-form input {
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+  border: 2px solid #ffffff;
+  border-radius: 0;
+  background: #111111;
+  color: #ffffff;
+  padding: 10px;
+  outline: none;
+}
+
+.multiplayer-form input:focus {
+  border-color: #bdbd16;
+}
+
+.multiplayer-form button {
+  min-width: 82px;
+  border-radius: 0;
+  background: #bdbd16;
+  color: #000000;
+}
+
+[data-role='status'],
+[data-role='lobby-status'] {
+  min-height: 22px;
+  margin: 14px 0 0;
+  color: #bdbd16;
+  text-align: center;
+}
+
+[data-role='player-list'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 78px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-role='player-list'] li {
+  overflow: hidden;
+  border: 2px solid #5e5e5e;
+  padding: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-role='player-list'] li[data-self='true'] {
+  border-color: #bdbd16;
+  color: #bdbd16;
+}
+
+.multiplayer-chat {
+  display: grid;
+  gap: 10px;
+}
+
+.multiplayer-messages {
+  height: 116px;
+  overflow-y: auto;
+  border: 2px solid #ffffff;
+  background: #111111;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.multiplayer-message {
+  margin-bottom: 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.multiplayer-message strong {
+  color: #bdbd16;
+}
+
+.multiplayer-message.system span,
+.multiplayer-message.system strong {
+  color: #78d6ff;
+}
+
+.multiplayer-play-chat {
+  position: static;
+  display: grid;
+  gap: 8px;
+  width: 320px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 3px solid #bdbd16;
+  background: rgba(0, 0, 0, 0.86);
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+.multiplayer-play-chat .multiplayer-messages {
+  height: 392px;
+}
+
+#multiplayer-ui[data-state='nickname'] [data-panel='lobby'],
+#multiplayer-ui[data-state='nickname'] [data-panel='playing'],
+#multiplayer-ui[data-state='lobby'] [data-panel='nickname'],
+#multiplayer-ui[data-state='lobby'] [data-panel='playing'],
+#multiplayer-ui[data-state='playing'] [data-panel='nickname'],
+#multiplayer-ui[data-state='playing'] [data-panel='lobby'] {
+  display: none;
 }
 
 #game-controls {
@@ -54,7 +250,13 @@ button {
   justify-content: center;
   align-items: center;
   row-gap: 30px;
+  width: min(1024px, calc(100vw - 32px));
+  box-sizing: border-box;
   padding-top: 30px;
+}
+
+body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
+  transform: translateX(-168px);
 }
 
 #performance-monitor {

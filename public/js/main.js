@@ -45,7 +45,7 @@ class InputController {
         this.down = new Set();
         this.pressed = new Set();
         this._onKeyDown = (event) => {
-            if (this._shouldCapture(event.code)) {
+            if (this._shouldCapture(event)) {
                 event.preventDefault();
             }
             if (!this.down.has(event.code)) {
@@ -76,8 +76,293 @@ class InputController {
         this.pressed.clear();
     }
 
-    _shouldCapture(code) {
+    _shouldCapture(event) {
+        const tagName = event.target?.tagName;
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'BUTTON') {
+            return false;
+        }
+        const code = event.code;
         return Object.values(this.bindings).includes(code);
+    }
+}
+
+class MultiplayerClient {
+    constructor(game) {
+        this.game = game;
+        this.socket = null;
+        this.playerId = '';
+        this.nickname = '';
+        this.players = [];
+        this.messages = [];
+        this.screen = 'hidden';
+        this.outSent = false;
+        this.root = document.createElement('section');
+        this.root.id = 'multiplayer-ui';
+        this.root.hidden = true;
+        this.root.innerHTML = `
+            <div class="multiplayer-card" data-panel="nickname">
+                <h2>ENTER NICKNAME</h2>
+                <form data-role="nickname-form" class="multiplayer-form">
+                    <input data-role="nickname-input" maxlength="16" autocomplete="off" placeholder="NICKNAME" />
+                    <button type="submit">JOIN</button>
+                </form>
+                <p data-role="status"></p>
+            </div>
+
+            <div class="multiplayer-card" data-panel="lobby">
+                <div class="multiplayer-row">
+                    <h2>WAITING ROOM</h2>
+                    <strong data-role="counter">0 / 4</strong>
+                </div>
+                <p data-role="lobby-status">CONNECTING</p>
+                <ul data-role="player-list"></ul>
+                <div class="multiplayer-chat">
+                    <div data-role="messages" class="multiplayer-messages"></div>
+                    <form data-role="chat-form" class="multiplayer-form">
+                        <input data-role="chat-input" maxlength="180" autocomplete="off" placeholder="TYPE MESSAGE" />
+                        <button type="submit">SEND</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="multiplayer-play-chat" data-panel="playing">
+                <div class="multiplayer-row">
+                    <strong>CHAT</strong>
+                    <span data-role="playing-counter">0 / 4</span>
+                </div>
+                <div data-role="messages" class="multiplayer-messages"></div>
+                <form data-role="chat-form" class="multiplayer-form">
+                    <input data-role="chat-input" maxlength="180" autocomplete="off" placeholder="MESSAGE" />
+                    <button type="submit">SEND</button>
+                </form>
+            </div>
+        `;
+        this.game.container.appendChild(this.root);
+
+        this.nicknameForm = this.root.querySelector('[data-role="nickname-form"]');
+        this.nicknameInput = this.root.querySelector('[data-role="nickname-input"]');
+        this.statusText = this.root.querySelector('[data-role="status"]');
+        this.lobbyStatus = this.root.querySelector('[data-role="lobby-status"]');
+        this.counter = this.root.querySelector('[data-role="counter"]');
+        this.playingCounter = this.root.querySelector('[data-role="playing-counter"]');
+        this.playerList = this.root.querySelector('[data-role="player-list"]');
+        this.messageLists = [...this.root.querySelectorAll('[data-role="messages"]')];
+        this.chatForms = [...this.root.querySelectorAll('[data-role="chat-form"]')];
+        this.chatInputs = [...this.root.querySelectorAll('[data-role="chat-input"]')];
+
+        this.nicknameForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const nickname = this.nicknameInput.value.trim();
+            if (!nickname) {
+                this.setStatus('NICKNAME REQUIRED');
+                this.nicknameInput.focus();
+                return;
+            }
+            this.connect(nickname);
+        });
+
+        for (const form of this.chatForms) {
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const input = form.querySelector('[data-role="chat-input"]');
+                this.sendChat(input.value);
+            });
+        }
+    }
+
+    showNickname() {
+        this.disconnect();
+        this.nickname = '';
+        this.playerId = '';
+        this.players = [];
+        this.messages = [];
+        this.outSent = false;
+        this.renderMessages();
+        this.setScreen('nickname');
+        this.setStatus('');
+        this.nicknameInput.value = '';
+        requestAnimationFrame(() => this.nicknameInput.focus());
+    }
+
+    hide() {
+        this.root.hidden = true;
+        this.screen = 'hidden';
+        delete this.game.container.dataset.multiplayer;
+    }
+
+    connect(nickname) {
+        this.disconnect();
+        this.nickname = nickname;
+        this.setScreen('lobby');
+        this.setStatus('CONNECTING');
+        this.messages = [];
+        this.renderMessages();
+
+        const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        this.socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+        this.socket.addEventListener('open', () => {
+            this.send({ type: 'join', nickname });
+        });
+        this.socket.addEventListener('message', (event) => {
+            try {
+                this.handleMessage(JSON.parse(event.data));
+            }
+            catch {
+                this.setStatus('BAD SERVER MESSAGE');
+            }
+        });
+        this.socket.addEventListener('close', () => {
+            if (this.screen === 'lobby') {
+                this.setStatus('CONNECTION CLOSED');
+            }
+        });
+        this.socket.addEventListener('error', () => {
+            this.setStatus('WEBSOCKET ERROR');
+        });
+    }
+
+    disconnect() {
+        if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
+            this.socket.close();
+        }
+        this.socket = null;
+    }
+
+    handleMessage(message) {
+        if (message.type === 'welcome') {
+            this.playerId = message.id;
+            return;
+        }
+
+        if (message.type === 'lobby') {
+            this.players = message.players ?? [];
+            this.renderLobby(message);
+            if (this.game.state !== 'playing') {
+                this.game.state = 'lobby';
+            }
+            return;
+        }
+
+        if (message.type === 'chat') {
+            this.addMessage(message);
+            return;
+        }
+
+        if (message.type === 'start') {
+            this.players = message.players ?? [];
+            this.addMessage({ nickname: 'SYSTEM', text: 'GAME STARTED', system: true });
+            this.game.startMultiplayerGame(this.players);
+            return;
+        }
+
+        if (message.type === 'error') {
+            this.setStatus(message.message ?? 'SERVER ERROR');
+        }
+    }
+
+    renderLobby(snapshot) {
+        const count = this.players.length;
+        const maxPlayers = snapshot.maxPlayers ?? 4;
+        const minPlayers = snapshot.minPlayers ?? 2;
+        this.counter.textContent = `${count} / ${maxPlayers}`;
+        this.playingCounter.textContent = `${count} / ${maxPlayers}`;
+
+        if (snapshot.countdownRemaining !== null && snapshot.countdownRemaining !== undefined) {
+            this.lobbyStatus.textContent = `GAME STARTS IN ${snapshot.countdownRemaining}`;
+        }
+        else if (count < minPlayers) {
+            this.lobbyStatus.textContent = `WAITING FOR ${minPlayers - count} MORE PLAYER`;
+        }
+        else {
+            this.lobbyStatus.textContent = `WAITING FOR PLAYER 4 - ${snapshot.waitRemaining}s`;
+        }
+
+        const items = this.players.map((player) => {
+            const item = document.createElement('li');
+            item.textContent = `${player.nickname} - ${player.lives} LIVES`;
+            if (player.id === this.playerId) {
+                item.dataset.self = 'true';
+            }
+            return item;
+        });
+        this.playerList.replaceChildren(...items);
+    }
+
+    showPlayingChat() {
+        this.setScreen('playing');
+        this.playingCounter.textContent = `${this.players.length} / 4`;
+    }
+
+    getPlayerCount() {
+        return this.players.length;
+    }
+
+    sendChat(value) {
+        const text = value.trim();
+        if (!text) {
+            return;
+        }
+        this.send({ type: 'chat', text });
+        for (const input of this.chatInputs) {
+            input.value = '';
+        }
+    }
+
+    sendPlayerOut() {
+        if (this.outSent) {
+            return;
+        }
+        this.outSent = true;
+        this.send({ type: 'playerOut' });
+    }
+
+    send(message) {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+            return;
+        }
+        this.socket.send(JSON.stringify(message));
+    }
+
+    addMessage(message) {
+        this.messages.push({
+            id: message.id ?? '',
+            nickname: message.nickname ?? 'SYSTEM',
+            text: message.text ?? '',
+            system: Boolean(message.system)
+        });
+        this.messages = this.messages.slice(-40);
+        this.renderMessages();
+    }
+
+    renderMessages() {
+        for (const list of this.messageLists) {
+            const rows = this.messages.map((message) => {
+                const row = document.createElement('div');
+                row.className = message.system ? 'multiplayer-message system' : 'multiplayer-message';
+                const name = document.createElement('strong');
+                const isOwnMessage = !message.system &&
+                    (message.id === this.playerId || message.nickname === this.nickname);
+                name.textContent = `${isOwnMessage ? 'ME' : message.nickname}: `;
+                const text = document.createElement('span');
+                text.textContent = message.text;
+                row.append(name, text);
+                return row;
+            });
+            list.replaceChildren(...rows);
+            list.scrollTop = list.scrollHeight;
+        }
+    }
+
+    setScreen(screen) {
+        this.screen = screen;
+        this.root.dataset.state = screen;
+        this.game.container.dataset.multiplayer = screen;
+        this.root.hidden = false;
+    }
+
+    setStatus(message) {
+        this.statusText.textContent = message;
+        this.lobbyStatus.textContent = message;
     }
 }
 
@@ -122,6 +407,8 @@ class VanillaBombermanGame {
         this.transitionAction = null;
         this.pauseSelection = 0;
         this.menuSelection = 0;
+        this.mode = 'solo';
+        this.multiplayerPlayers = [];
         this.lastTime = 0;
         this.accumulator = 0;
         this.timeLeft = config.stageTimeSeconds;
@@ -129,6 +416,7 @@ class VanillaBombermanGame {
         this.powerUps = [];
         this.door = null;
         this.powerState = this._getDefaultPowerState();
+        this.multiplayer = new MultiplayerClient(this);
     }
 
     async start() {
@@ -156,9 +444,18 @@ class VanillaBombermanGame {
             return;
         }
 
+        if (this.state === 'nickname' || this.state === 'lobby') {
+            return;
+        }
+
         if (this.state === 'gameover' || this.state === 'complete') {
             if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
                 this.state = 'menu';
+                if (this.mode === 'multiplayer') {
+                    this.multiplayer.hide();
+                    this.multiplayer.disconnect();
+                    this.mode = 'solo';
+                }
             }
             return;
         }
@@ -210,6 +507,30 @@ class VanillaBombermanGame {
         this.startStage(false);
     }
 
+    startSoloGame() {
+        this.mode = 'solo';
+        this.multiplayerPlayers = [];
+        this.multiplayer.hide();
+        this.multiplayer.disconnect();
+        this.startNewGame();
+    }
+
+    openMultiplayerNickname() {
+        this.mode = 'multiplayer';
+        this.state = 'nickname';
+        this.input.clearPressed();
+        this.multiplayer.showNickname();
+    }
+
+    startMultiplayerGame(players) {
+        this.mode = 'multiplayer';
+        this.multiplayerPlayers = players;
+        this.lives = this.config.startingLives;
+        this.multiplayer.showPlayingChat();
+        this.startNewGame();
+        this.showMessage('MULTIPLAYER READY', 1200);
+    }
+
     startStage(keepMap) {
         this.timeLeft = this.config.stageTimeSeconds;
         if (!keepMap || !this.mapLayout) {
@@ -254,10 +575,10 @@ class VanillaBombermanGame {
 
     activateMenuSelection() {
         if (this.menuSelection === 0) {
-            this.startNewGame();
+            this.startSoloGame();
             return;
         }
-        this.showMessage('MULTIPLAYER NOT IMPLEMENTED', 1200);
+        this.openMultiplayerNickname();
     }
 
     pauseGame() {
@@ -523,6 +844,9 @@ class VanillaBombermanGame {
             return;
         }
         localStorage.removeItem(SAVE_KEY);
+        if (this.mode === 'multiplayer') {
+            this.multiplayer.sendPlayerOut();
+        }
         this.state = 'gameover';
     }
 
@@ -704,6 +1028,14 @@ class VanillaBombermanGame {
             this.renderMenu();
             return;
         }
+        if (this.state === 'nickname') {
+            this.renderMultiplayerBackdrop('MULTIPLAYER');
+            return;
+        }
+        if (this.state === 'lobby') {
+            this.renderMultiplayerBackdrop('WAITING ROOM');
+            return;
+        }
         this.renderGame(time);
         if (this.state === 'paused') {
             this.drawPauseMenu();
@@ -730,6 +1062,19 @@ class VanillaBombermanGame {
         if (this.message && performance.now() < this.messageUntil) {
             this.drawCenteredText(this.message, 14, 422);
         }
+    }
+
+    renderMultiplayerBackdrop(titleText) {
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        const title = this.assets.title;
+        if (title?.complete) {
+            this.ctx.drawImage(title, this.config.width / 2 - 230, 72, 460, 92);
+        }
+        else {
+            this.drawCenteredText('BOMBERMAN', 46, 116);
+        }
+        this.drawCenteredText(titleText, 26, 205);
     }
 
     drawMenuButtons() {
@@ -801,6 +1146,9 @@ class VanillaBombermanGame {
         this.ctx.fillText(`SCORE ${this.score}`, 240, 34);
         this.ctx.fillText(`LIVES ${this.lives}`, 500, 34);
         this.ctx.fillText(`STAGE ${this.stageIndex + 1}`, 720, 34);
+        if (this.mode === 'multiplayer') {
+            this.ctx.fillText(`PLAYERS ${this.multiplayer.getPlayerCount()}/4`, 850, 34);
+        }
     }
 
     drawPauseMenu() {
