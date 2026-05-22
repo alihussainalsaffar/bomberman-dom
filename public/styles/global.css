@@ -56,3 +56,30 @@ button {
   row-gap: 30px;
   padding-top: 30px;
 }
+
+#performance-monitor {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #1fc36b;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.78);
+  color: white;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#performance-monitor[data-status='warn'] {
+  border-color: #f4c542;
+}
+
+#performance-monitor[data-status='bad'] {
+  border-color: #f05454;
+}

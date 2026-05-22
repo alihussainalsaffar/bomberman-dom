@@ -1,5 +1,0 @@
-﻿export var LOCAL_STORAGE_KEYS_ENUM;
-(function (LOCAL_STORAGE_KEYS_ENUM) {
-    LOCAL_STORAGE_KEYS_ENUM["HIGHEST_SCORE_KEY"] = "_bombermanJS_highest_score";
-    LOCAL_STORAGE_KEYS_ENUM["SAVED_GAME"] = "_bombermanJS_saved_game";
-})(LOCAL_STORAGE_KEYS_ENUM || (LOCAL_STORAGE_KEYS_ENUM = {}));
