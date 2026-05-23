@@ -514,18 +514,17 @@ class VanillaBombermanGame {
         this.tileSize = config.tileSize;
         this.assets = {};
         this.input = new InputController(GAME_CONTROLS_CONFIG);
-        this.canvas = document.createElement('canvas');
-        this.canvas.width = config.width;
-        this.canvas.height = config.height;
-        this.canvas.tabIndex = 0;
-        this.canvas.setAttribute('aria-label', 'Bomberman canvas game');
-        this.ctx = this.canvas.getContext('2d');
-        this.ctx.imageSmoothingEnabled = false;
+        this.surface = document.createElement('div');
+        this.surface.className = 'game-surface';
+        this.surface.style.width = `${config.width}px`;
+        this.surface.style.height = `${config.height}px`;
+        this.surface.tabIndex = 0;
+        this.surface.setAttribute('aria-label', 'Bomberman DOM game');
         this.container = document.getElementById(config.parent);
         this.container.textContent = '';
-        this.container.appendChild(this.canvas);
-        this.canvas.addEventListener('pointerdown', (event) => {
-            this.canvas.focus();
+        this.container.appendChild(this.surface);
+        this.surface.addEventListener('pointerdown', (event) => {
+            this.surface.focus();
             if (this.state === 'paused') {
                 this.handlePausePointer(event);
                 return;
@@ -866,9 +865,9 @@ class VanillaBombermanGame {
     }
 
     handleMenuPointer(event) {
-        const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
+        const rect = this.surface.getBoundingClientRect();
+        const scaleX = this.config.width / rect.width;
+        const scaleY = this.config.height / rect.height;
         const x = (event.clientX - rect.left) * scaleX;
         const y = (event.clientY - rect.top) * scaleY;
         const buttons = this.getMainMenuButtons();
@@ -924,9 +923,9 @@ class VanillaBombermanGame {
     }
 
     handleCoopPointer(event) {
-        const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
+        const rect = this.surface.getBoundingClientRect();
+        const scaleX = this.config.width / rect.width;
+        const scaleY = this.config.height / rect.height;
         const x = (event.clientX - rect.left) * scaleX;
         const y = (event.clientY - rect.top) * scaleY;
         const selectedIndex = this.getCoopMenuButtons().findIndex((button) => (
@@ -1015,9 +1014,9 @@ class VanillaBombermanGame {
     }
 
     handleMatchOverPointer(event) {
-        const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
+        const rect = this.surface.getBoundingClientRect();
+        const scaleX = this.config.width / rect.width;
+        const scaleY = this.config.height / rect.height;
         const x = (event.clientX - rect.left) * scaleX;
         const y = (event.clientY - rect.top) * scaleY;
         const selectedIndex = this.getMatchOverButtons().findIndex((button) => (
@@ -1054,9 +1053,9 @@ class VanillaBombermanGame {
     }
 
     handlePausePointer(event) {
-        const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
+        const rect = this.surface.getBoundingClientRect();
+        const scaleX = this.config.width / rect.width;
+        const scaleY = this.config.height / rect.height;
         const x = (event.clientX - rect.left) * scaleX;
         const y = (event.clientY - rect.top) * scaleY;
         const buttons = this.getPauseButtons();
@@ -1087,7 +1086,9 @@ class VanillaBombermanGame {
             speed: this.powerState.speed,
             direction: startCell.direction ?? 'down',
             moving: false,
-            invincibleMs: 1200
+            invincibleMs: 1200,
+            spawnIndex: this.multiplayer.getOwnSpawnIndex(),
+            suitColor: this.getLocalPlayerSuitColor()
         };
         if (!keepMap) {
             this.softWalls = new Set(this.mapLayout.softWalls);
@@ -1110,6 +1111,33 @@ class VanillaBombermanGame {
     getStartCellForIndex(index) {
         const cells = this.config.multiplayerStartCells ?? [this.config.startCell];
         return cells[index % cells.length] ?? this.config.startCell;
+    }
+
+    getLocalPlayerSuitColor() {
+        if (this.mode !== 'multiplayer') {
+            return '';
+        }
+        return this.getPlayerSuitColor(this.multiplayer.getOwnSpawnIndex());
+    }
+
+    getPlayerSuitColorForId(id) {
+        return this.getPlayerSuitColor(this.getSpawnIndexForPlayerId(id));
+    }
+
+    getSpawnIndexForPlayerId(id) {
+        const player = this.multiplayer.players.find((item) => item.id === id) ??
+            this.multiplayerPlayers.find((item) => item.id === id);
+        return player?.spawnIndex ?? 0;
+    }
+
+    getTeamIndexForPlayerId(id) {
+        const player = this.multiplayer.players.find((item) => item.id === id) ??
+            this.multiplayerPlayers.find((item) => item.id === id);
+        return Number.isFinite(player?.teamIndex) ? player.teamIndex : null;
+    }
+
+    getPlayerSuitColor(spawnIndex) {
+        return PLAYER_SUIT_COLORS[Math.abs(spawnIndex) % PLAYER_SUIT_COLORS.length];
     }
 
     getActiveStartCells() {
@@ -1143,6 +1171,9 @@ class VanillaBombermanGame {
                 moving: false,
                 lives: player.lives ?? this.config.startingLives,
                 out: false,
+                spawnIndex: player.spawnIndex ?? 0,
+                teamIndex: Number.isFinite(player.teamIndex) ? player.teamIndex : null,
+                suitColor: this.getPlayerSuitColor(player.spawnIndex ?? 0),
                 lastSeen: performance.now()
             });
         }
@@ -1159,8 +1190,12 @@ class VanillaBombermanGame {
             radius: 13,
             direction: 'down',
             moving: false,
-            lives: this.config.startingLives
+            lives: this.config.startingLives,
+            spawnIndex: this.getSpawnIndexForPlayerId(message.id),
+            teamIndex: this.getTeamIndexForPlayerId(message.id),
+            suitColor: this.getPlayerSuitColorForId(message.id)
         };
+        const spawnIndex = existing.spawnIndex ?? this.getSpawnIndexForPlayerId(message.id);
         this.remotePlayers.set(message.id, {
             ...existing,
             nickname: message.nickname ?? existing.nickname,
@@ -1170,6 +1205,9 @@ class VanillaBombermanGame {
             moving: Boolean(message.moving),
             lives: Number.isFinite(message.lives) ? message.lives : existing.lives,
             out: false,
+            spawnIndex,
+            teamIndex: existing.teamIndex ?? this.getTeamIndexForPlayerId(message.id),
+            suitColor: existing.suitColor ?? this.getPlayerSuitColor(spawnIndex),
             lastSeen: performance.now()
         });
     }
@@ -1852,8 +1890,7 @@ class VanillaBombermanGame {
     }
 
     render(time) {
-        this.ctx.fillStyle = this.config.backgroundColor;
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        this.beginRender(this.config.backgroundColor);
         if (this.state === 'loading') {
             this.drawCenteredText('LOADING GAME ...', 24, this.config.height / 2);
             return;
@@ -1892,16 +1929,15 @@ class VanillaBombermanGame {
         }
     }
 
+    beginRender(backgroundColor) {
+        this.surface.dataset.state = this.state;
+        this.surface.style.backgroundColor = backgroundColor;
+        this.surface.replaceChildren();
+    }
+
     renderMenu() {
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
-        const title = this.assets.title;
-        if (title?.complete) {
-            this.ctx.drawImage(title, this.config.width / 2 - 230, 120, 460, 92);
-        }
-        else {
-            this.drawCenteredText('BOMBERMAN', 46, 165);
-        }
+        this.beginRender('#000000');
+        this.drawTitle(120, 165);
         this.drawMenuButtons();
         if (this.message && performance.now() < this.messageUntil) {
             this.drawCenteredText(this.message, 14, 422);
@@ -1909,15 +1945,8 @@ class VanillaBombermanGame {
     }
 
     renderCoopMenu() {
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
-        const title = this.assets.title;
-        if (title?.complete) {
-            this.ctx.drawImage(title, this.config.width / 2 - 230, 92, 460, 92);
-        }
-        else {
-            this.drawCenteredText('BOMBERMAN', 46, 137);
-        }
+        this.beginRender('#000000');
+        this.drawTitle(92, 137);
         this.drawCenteredText('CO-OP MODE', 26, 245);
         this.drawCoopButtons();
         if (this.message && performance.now() < this.messageUntil) {
@@ -1926,16 +1955,18 @@ class VanillaBombermanGame {
     }
 
     renderMultiplayerBackdrop(titleText) {
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        this.beginRender('#000000');
+        this.drawTitle(72, 116);
+        this.drawCenteredText(titleText, 26, 205);
+    }
+
+    drawTitle(y, fallbackY) {
         const title = this.assets.title;
         if (title?.complete) {
-            this.ctx.drawImage(title, this.config.width / 2 - 230, 72, 460, 92);
+            this.addImage(title, this.config.width / 2 - 230, y, 460, 92, 'game-title');
+            return;
         }
-        else {
-            this.drawCenteredText('BOMBERMAN', 46, 116);
-        }
-        this.drawCenteredText(titleText, 26, 205);
+        this.drawCenteredText('BOMBERMAN', 46, fallbackY);
     }
 
     getNetworkModeTitle() {
@@ -1949,43 +1980,17 @@ class VanillaBombermanGame {
     }
 
     drawMenuButtons() {
-        const buttons = this.getMainMenuButtons();
-        for (let index = 0; index < buttons.length; index++) {
-            const button = buttons[index];
-            const selected = index === this.menuSelection;
-            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
-            this.ctx.fillRect(button.x, button.y, button.width, button.height);
-            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
-            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
-            this.ctx.font = '20px BitBold, monospace';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
-        }
-        this.ctx.textAlign = 'left';
-        this.ctx.textBaseline = 'alphabetic';
+        this.drawButtonList(this.getMainMenuButtons(), this.menuSelection, 20);
     }
 
     drawCoopButtons() {
-        const buttons = this.getCoopMenuButtons();
+        this.drawButtonList(this.getCoopMenuButtons(), this.coopSelection, 20);
+    }
+
+    drawButtonList(buttons, selectedIndex, fontSize) {
         for (let index = 0; index < buttons.length; index++) {
-            const button = buttons[index];
-            const selected = index === this.coopSelection;
-            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
-            this.ctx.fillRect(button.x, button.y, button.width, button.height);
-            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
-            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
-            this.ctx.font = '20px BitBold, monospace';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
+            this.drawDomButton(buttons[index], index === selectedIndex, fontSize);
         }
-        this.ctx.textAlign = 'left';
-        this.ctx.textBaseline = 'alphabetic';
     }
 
     getMainMenuButtons() {
@@ -2006,8 +2011,7 @@ class VanillaBombermanGame {
     }
 
     renderGame(time) {
-        this.ctx.fillStyle = '#1f8b00';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        this.beginRender('#1f8b00');
         this.drawHud();
         for (let row = 0; row < this.config.rows; row++) {
             for (let col = 0; col < this.config.columns; col++) {
@@ -2040,25 +2044,26 @@ class VanillaBombermanGame {
     }
 
     drawHud() {
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.boardOffsetY);
-        this.ctx.fillStyle = '#ffffff';
-        this.ctx.textAlign = 'left';
+        this.addNode('game-hud', {
+            left: 0,
+            top: 0,
+            width: this.config.width,
+            height: this.config.boardOffsetY,
+            backgroundColor: '#000000'
+        });
         if (this.mode === 'multiplayer') {
-            this.ctx.font = '14px BitBold, monospace';
-            this.ctx.fillText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 26, 34);
-            this.ctx.fillText(`ME ${this.getHudNickname()}`, 150, 34);
-            this.ctx.fillText(`LIVES ${this.lives}`, 350, 34);
-            this.ctx.fillText(`SCORE ${this.score}`, 500, 34);
-            this.ctx.fillText(`STAGE ${this.stageIndex + 1}`, 660, 34);
-            this.ctx.fillText(`PLAYERS ${this.multiplayer.getPlayerCount()}/${this.multiplayer.getMaxPlayers()}`, 800, 34);
+            this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 14, 34, { x: 26, align: 'left' });
+            this.addText(`ME ${this.getHudNickname()}`, 14, 34, { x: 150, align: 'left' });
+            this.addText(`LIVES ${this.lives}`, 14, 34, { x: 350, align: 'left' });
+            this.addText(`SCORE ${this.score}`, 14, 34, { x: 500, align: 'left' });
+            this.addText(`STAGE ${this.stageIndex + 1}`, 14, 34, { x: 660, align: 'left' });
+            this.addText(`PLAYERS ${this.multiplayer.getPlayerCount()}/${this.multiplayer.getMaxPlayers()}`, 14, 34, { x: 800, align: 'left' });
             return;
         }
-        this.ctx.font = '16px BitBold, monospace';
-        this.ctx.fillText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 26, 34);
-        this.ctx.fillText(`SCORE ${this.score}`, 240, 34);
-        this.ctx.fillText(`LIVES ${this.lives}`, 500, 34);
-        this.ctx.fillText(`STAGE ${this.stageIndex + 1}`, 720, 34);
+        this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 16, 34, { x: 26, align: 'left' });
+        this.addText(`SCORE ${this.score}`, 16, 34, { x: 240, align: 'left' });
+        this.addText(`LIVES ${this.lives}`, 16, 34, { x: 500, align: 'left' });
+        this.addText(`STAGE ${this.stageIndex + 1}`, 16, 34, { x: 720, align: 'left' });
     }
 
     getHudNickname() {
@@ -2080,35 +2085,10 @@ class VanillaBombermanGame {
             width: 340,
             height: 230
         };
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(panel.x, panel.y, panel.width, panel.height);
-        this.ctx.strokeStyle = '#bdbd16';
-        this.ctx.lineWidth = 4;
-        this.ctx.strokeRect(panel.x + 4, panel.y + 4, panel.width - 8, panel.height - 8);
-        this.ctx.strokeStyle = '#ffffff';
-        this.ctx.lineWidth = 2;
-        this.ctx.strokeRect(panel.x + 12, panel.y + 12, panel.width - 24, panel.height - 24);
+        this.drawDimmer(0.78);
+        this.drawPanel(panel);
         this.drawCenteredText('PAUSED', 28, panel.y + 54);
-
-        const buttons = this.getPauseButtons();
-        for (let index = 0; index < buttons.length; index++) {
-            const button = buttons[index];
-            const selected = index === this.pauseSelection;
-            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
-            this.ctx.fillRect(button.x, button.y, button.width, button.height);
-            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
-            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
-            this.ctx.font = '18px BitBold, monospace';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
-        }
-        this.ctx.textAlign = 'left';
-        this.ctx.textBaseline = 'alphabetic';
+        this.drawButtonList(this.getPauseButtons(), this.pauseSelection, 18);
     }
 
     getPauseButtons() {
@@ -2128,36 +2108,11 @@ class VanillaBombermanGame {
             width: 380,
             height: 260
         };
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
-        this.ctx.fillStyle = '#000000';
-        this.ctx.fillRect(panel.x, panel.y, panel.width, panel.height);
-        this.ctx.strokeStyle = '#bdbd16';
-        this.ctx.lineWidth = 4;
-        this.ctx.strokeRect(panel.x + 4, panel.y + 4, panel.width - 8, panel.height - 8);
-        this.ctx.strokeStyle = '#ffffff';
-        this.ctx.lineWidth = 2;
-        this.ctx.strokeRect(panel.x + 12, panel.y + 12, panel.width - 24, panel.height - 24);
+        this.drawDimmer(0.78);
+        this.drawPanel(panel);
         this.drawCenteredText('ALL PLAYERS OUT', 22, panel.y + 56);
         this.drawCenteredText(`RESTART IN ${seconds}`, 16, panel.y + 92);
-
-        const buttons = this.getMatchOverButtons();
-        for (let index = 0; index < buttons.length; index++) {
-            const button = buttons[index];
-            const selected = index === this.matchOverSelection;
-            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
-            this.ctx.fillRect(button.x, button.y, button.width, button.height);
-            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
-            this.ctx.lineWidth = 2;
-            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
-            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
-            this.ctx.font = '18px BitBold, monospace';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
-        }
-        this.ctx.textAlign = 'left';
-        this.ctx.textBaseline = 'alphabetic';
+        this.drawButtonList(this.getMatchOverButtons(), this.matchOverSelection, 18);
     }
 
     getMatchOverButtons() {
@@ -2171,16 +2126,19 @@ class VanillaBombermanGame {
     drawCellBase(col, row) {
         const x = this.config.boardOffsetX + col * this.tileSize;
         const y = this.config.boardOffsetY + row * this.tileSize;
-        this.ctx.fillStyle = '#238c1f';
-        this.ctx.fillRect(x, y, this.tileSize, this.tileSize);
         if (this.isHardWall(col, row)) {
             const wall = this.assets.hardWall;
             if (wall?.complete) {
-                this.ctx.drawImage(wall, x, y, this.tileSize, this.tileSize);
+                this.addImage(wall, x, y, this.tileSize, this.tileSize, 'tile hard-wall');
             }
             else {
-                this.ctx.fillStyle = '#b9b9b9';
-                this.ctx.fillRect(x + 2, y + 2, this.tileSize - 4, this.tileSize - 4);
+                this.addNode('tile hard-wall fallback', {
+                    left: x + 2,
+                    top: y + 2,
+                    width: this.tileSize - 4,
+                    height: this.tileSize - 4,
+                    backgroundColor: '#b9b9b9'
+                });
             }
         }
     }
@@ -2217,21 +2175,42 @@ class VanillaBombermanGame {
             const frame = type === 'bomb'
                 ? Math.floor(time / 150) % frameCount
                 : 0;
-            this.ctx.drawImage(image, frame * frameData.width, 0, frameData.width, frameData.height, x, y, 32, 32);
+            this.drawSpriteFrame(image, frameData, frame, x, y, 32, 32, `sprite ${type}`);
             return;
         }
-        this.ctx.fillStyle = type === 'bomb' ? '#111111' : '#a66b32';
-        this.ctx.fillRect(x, y, 32, 32);
+        this.addNode(`sprite ${type} fallback`, {
+            left: x,
+            top: y,
+            width: 32,
+            height: 32,
+            backgroundColor: type === 'bomb' ? '#111111' : '#a66b32'
+        });
     }
 
     drawExplosion(col, row) {
         const x = this.config.boardOffsetX + col * this.tileSize;
         const y = this.config.boardOffsetY + row * this.tileSize;
-        this.ctx.fillStyle = 'rgba(255, 210, 65, 0.86)';
-        this.ctx.fillRect(x + 4, y + 12, this.tileSize - 8, 16);
-        this.ctx.fillRect(x + 12, y + 4, 16, this.tileSize - 8);
-        this.ctx.fillStyle = 'rgba(255, 80, 30, 0.9)';
-        this.ctx.fillRect(x + 14, y + 14, 12, 12);
+        this.addNode('explosion horizontal', {
+            left: x + 4,
+            top: y + 12,
+            width: this.tileSize - 8,
+            height: 16,
+            backgroundColor: 'rgba(255, 210, 65, 0.86)'
+        });
+        this.addNode('explosion vertical', {
+            left: x + 12,
+            top: y + 4,
+            width: 16,
+            height: this.tileSize - 8,
+            backgroundColor: 'rgba(255, 210, 65, 0.86)'
+        });
+        this.addNode('explosion core', {
+            left: x + 14,
+            top: y + 14,
+            width: 12,
+            height: 12,
+            backgroundColor: 'rgba(255, 80, 30, 0.9)'
+        });
     }
 
     drawEnemy(enemy, time) {
@@ -2240,13 +2219,17 @@ class VanillaBombermanGame {
         const y = enemy.y - 16;
         const image = this.assets.enemy;
         if (image?.complete) {
-            this.ctx.drawImage(image, frame * 16, 0, 16, 16, x, y, 32, 32);
+            this.drawSpriteFrame(image, FRAME_DATA.enemy, frame, x, y, 32, 32, 'entity enemy');
             return;
         }
-        this.ctx.fillStyle = '#df4d70';
-        this.ctx.beginPath();
-        this.ctx.arc(enemy.x, enemy.y, 14, 0, Math.PI * 2);
-        this.ctx.fill();
+        this.addNode('entity enemy fallback', {
+            left: enemy.x - 14,
+            top: enemy.y - 14,
+            width: 28,
+            height: 28,
+            backgroundColor: '#df4d70',
+            borderRadius: '50%'
+        });
     }
 
     drawRemotePlayers(time) {
@@ -2272,19 +2255,36 @@ class VanillaBombermanGame {
         const frames = framesByDirection[player.direction] ?? framesByDirection.down;
         const frame = player.moving ? frames[Math.floor(time / 120) % frames.length] : frames[1];
         const image = this.assets.player;
-        this.ctx.save();
-        if (isRemote) {
-            this.ctx.globalAlpha = 0.82;
-        }
         if (image?.complete) {
             const size = isRemote ? 32 : 34;
-            this.ctx.drawImage(image, frame * 16, 0, 16, 16, player.x - size / 2, player.y - 18, size, size);
-            this.ctx.restore();
+            const wrapper = this.addNode(`entity player${isRemote ? ' remote' : ''}`, {
+                left: player.x - size / 2,
+                top: player.y - 18,
+                width: size,
+                height: size,
+                opacity: isRemote ? 0.82 : 1
+            });
+            wrapper.appendChild(this.createSpriteFrameNode(image, FRAME_DATA.player, frame, size, size));
+            const color = player.suitColor ||
+                (this.mode === 'multiplayer'
+                    ? this.getPlayerSuitColor(player.spawnIndex ?? this.multiplayer.getOwnSpawnIndex())
+                    : '');
+            if (color) {
+                const tint = document.createElement('div');
+                tint.className = 'player-tint';
+                tint.style.backgroundColor = color;
+                wrapper.appendChild(tint);
+            }
             return;
         }
-        this.ctx.fillStyle = isRemote ? '#78d6ff' : '#ffffff';
-        this.ctx.fillRect(player.x - 12, player.y - 16, 24, 32);
-        this.ctx.restore();
+        this.addNode(`entity player fallback${isRemote ? ' remote' : ''}`, {
+            left: player.x - 12,
+            top: player.y - 16,
+            width: 24,
+            height: 32,
+            backgroundColor: player.suitColor || (isRemote ? '#78d6ff' : '#ffffff'),
+            opacity: isRemote ? 0.82 : 1
+        });
     }
 
     drawPlayer(time) {
@@ -2296,43 +2296,136 @@ class VanillaBombermanGame {
 
     drawNameTag(name, x, y) {
         const label = String(name || 'PLAYER').slice(0, 10).toUpperCase();
-        this.ctx.save();
-        this.ctx.font = '10px BitBold, monospace';
-        this.ctx.textAlign = 'center';
-        this.ctx.textBaseline = 'middle';
-        const width = this.ctx.measureText(label).width + 10;
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
-        this.ctx.fillRect(x - width / 2, y - 8, width, 16);
-        this.ctx.strokeStyle = '#78d6ff';
-        this.ctx.lineWidth = 1;
-        this.ctx.strokeRect(x - width / 2, y - 8, width, 16);
-        this.ctx.fillStyle = '#ffffff';
-        this.ctx.fillText(label, x, y + 1);
-        this.ctx.restore();
+        const width = label.length * 7 + 10;
+        this.addNode('name-tag', {
+            left: x - width / 2,
+            top: y - 8,
+            width,
+            height: 16
+        }, label);
     }
 
     drawImageInCell(image, col, row, size) {
         const center = this.cellCenter(col, row);
         if (image?.complete) {
-            this.ctx.drawImage(image, center.x - size / 2, center.y - size / 2, size, size);
+            this.addImage(image, center.x - size / 2, center.y - size / 2, size, size, 'cell-image');
         }
     }
 
     drawCenteredText(text, size, y) {
-        this.ctx.fillStyle = '#ffffff';
-        this.ctx.font = `${size}px BitBold, monospace`;
-        this.ctx.textAlign = 'center';
-        this.ctx.textBaseline = 'middle';
-        this.ctx.fillText(text, this.config.width / 2, y);
-        this.ctx.textAlign = 'left';
-        this.ctx.textBaseline = 'alphabetic';
+        this.addText(text, size, y);
     }
 
     drawOverlay(title, subtitle) {
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        this.drawDimmer(0.72);
         this.drawCenteredText(title, 34, this.config.height / 2 - 24);
         this.drawCenteredText(subtitle, 16, this.config.height / 2 + 28);
+    }
+
+    addNode(className, style = {}, text = null) {
+        const node = document.createElement('div');
+        if (className) {
+            node.className = className;
+        }
+        Object.assign(node.style, this.normalizeStyle(style));
+        if (text !== null) {
+            node.textContent = text;
+        }
+        this.surface.appendChild(node);
+        return node;
+    }
+
+    addImage(image, x, y, width, height, className) {
+        const node = document.createElement('img');
+        node.className = className || 'game-image';
+        node.src = image.src;
+        node.alt = '';
+        Object.assign(node.style, this.normalizeStyle({
+            left: x,
+            top: y,
+            width,
+            height
+        }));
+        this.surface.appendChild(node);
+        return node;
+    }
+
+    addText(text, size, y, options = {}) {
+        const align = options.align ?? 'center';
+        const x = options.x ?? this.config.width / 2;
+        const node = this.addNode('game-text', {
+            left: x,
+            top: y,
+            fontSize: size,
+            color: options.color ?? '#ffffff',
+            textAlign: align,
+            transform: align === 'center' ? 'translate(-50%, -50%)' : 'translateY(-50%)'
+        }, text);
+        if (align === 'left') {
+            node.style.transformOrigin = 'left center';
+        }
+        return node;
+    }
+
+    drawDomButton(button, selected, fontSize) {
+        this.addNode(`game-menu-button${selected ? ' selected' : ''}`, {
+            left: button.x,
+            top: button.y,
+            width: button.width,
+            height: button.height,
+            fontSize
+        }, button.label);
+    }
+
+    drawPanel(panel) {
+        this.addNode('game-panel', {
+            left: panel.x,
+            top: panel.y,
+            width: panel.width,
+            height: panel.height
+        });
+    }
+
+    drawDimmer(opacity) {
+        this.addNode('game-dimmer', {
+            left: 0,
+            top: 0,
+            width: this.config.width,
+            height: this.config.height,
+            backgroundColor: `rgba(0, 0, 0, ${opacity})`
+        });
+    }
+
+    drawSpriteFrame(image, frameData, frame, x, y, width, height, className) {
+        const node = this.addNode(className, {
+            left: x,
+            top: y,
+            width,
+            height
+        });
+        node.appendChild(this.createSpriteFrameNode(image, frameData, frame, width, height));
+        return node;
+    }
+
+    createSpriteFrameNode(image, frameData, frame, width, height) {
+        const frameCount = Math.max(1, Math.floor(image.naturalWidth / frameData.width));
+        const sprite = document.createElement('div');
+        sprite.className = 'sprite-frame';
+        Object.assign(sprite.style, {
+            backgroundImage: `url("${image.src}")`,
+            backgroundPosition: `${-frame * width}px 0px`,
+            backgroundRepeat: 'no-repeat',
+            backgroundSize: `${frameCount * width}px ${height}px`
+        });
+        return sprite;
+    }
+
+    normalizeStyle(style) {
+        const unitless = new Set(['opacity', 'zIndex', 'fontWeight', 'lineHeight', 'flex']);
+        return Object.fromEntries(Object.entries(style).map(([key, value]) => [
+            key,
+            typeof value === 'number' && !unitless.has(key) ? `${value}px` : String(value)
+        ]));
     }
 
     getFreeCells() {

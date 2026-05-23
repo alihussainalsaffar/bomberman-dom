@@ -24,13 +24,18 @@ main {
   align-items: center;
 }
 
-canvas {
-  box-sizing: border-box;
+.game-surface {
+  position: relative;
+  box-sizing: content-box;
+  overflow: hidden;
   border: #bdbd16 solid 5px;
   border-radius: 20px;
+  outline: none;
   box-shadow:
     rgba(50, 50, 93, 0.25) 0px 13px 27px -5px,
     rgba(0, 0, 0, 0.3) 0px 8px 16px -8px;
+  image-rendering: pixelated;
+  user-select: none;
 }
 
 button {
@@ -59,11 +64,99 @@ button {
   align-items: start;
 }
 
-#bomberman-container[data-multiplayer='playing'] canvas {
+#bomberman-container[data-multiplayer='playing'] .game-surface {
   width: 100%;
   max-width: 1024px;
   height: auto;
   justify-self: end;
+}
+
+.game-surface * {
+  box-sizing: border-box;
+  image-rendering: pixelated;
+}
+
+.game-surface div,
+.game-surface img {
+  position: absolute;
+}
+
+.game-title,
+.tile,
+.cell-image {
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.sprite-frame {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.entity {
+  pointer-events: none;
+}
+
+.player-tint {
+  inset: 0;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.game-text {
+  z-index: 40;
+  color: #ffffff;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.game-menu-button {
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #777777;
+  background: #111111;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.game-menu-button.selected {
+  border-color: #ffffff;
+  background: #bdbd16;
+  color: #000000;
+}
+
+.game-panel {
+  z-index: 31;
+  border: 4px solid #bdbd16;
+  background: #000000;
+  box-shadow: inset 0 0 0 8px #000000, inset 0 0 0 10px #ffffff;
+}
+
+.game-dimmer {
+  z-index: 30;
+}
+
+.name-tag {
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #78d6ff;
+  background: rgba(0, 0, 0, 0.78);
+  color: #ffffff;
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.explosion {
+  z-index: 20;
+  pointer-events: none;
 }
 
 #multiplayer-ui {
