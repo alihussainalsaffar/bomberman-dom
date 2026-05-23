@@ -8,19 +8,38 @@ const root = process.cwd();
 const publicRoot = join(root, 'public');
 const websocketGuid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
-const lobbyConfig = {
-  minPlayers: 2,
-  maxPlayers: 4,
-  waitMs: 20000,
-  countdownMs: 10000,
-  restartMs: 15000,
-  startingLives: 3
+const lobbyConfigs = {
+  multiplayer: {
+    minPlayers: 2,
+    maxPlayers: 4,
+    waitMs: 20000,
+    countdownMs: 10000,
+    restartMs: 15000,
+    startingLives: 3
+  },
+  team: {
+    minPlayers: 1,
+    maxPlayers: 2,
+    waitMs: 20000,
+    countdownMs: 10000,
+    restartMs: 15000,
+    startingLives: 3
+  },
+  '2v2': {
+    minPlayers: 4,
+    maxPlayers: 4,
+    waitMs: 20000,
+    countdownMs: 10000,
+    restartMs: 15000,
+    startingLives: 3
+  }
 };
 
 const clients = new Map();
 const lobby = {
   openedAt: 0,
   countdownStartedAt: 0,
+  mode: 'multiplayer',
   started: false,
   gameSeed: '',
   gameStageIndex: 0,
@@ -109,6 +128,7 @@ function handleWebSocketUpgrade(request, socket) {
     id: randomUUID(),
     socket,
     nickname: '',
+    mode: '',
     joined: false,
     playerState: null,
     buffer: Buffer.alloc(0)
@@ -118,8 +138,9 @@ function handleWebSocketUpgrade(request, socket) {
   sendToClient(client, {
     type: 'welcome',
     id: client.id,
-    minPlayers: lobbyConfig.minPlayers,
-    maxPlayers: lobbyConfig.maxPlayers
+    minPlayers: getLobbyConfig().minPlayers,
+    maxPlayers: getLobbyConfig().maxPlayers,
+    mode: lobby.mode
   });
 
   socket.on('data', (chunk) => handleSocketData(client, chunk));
@@ -216,7 +237,7 @@ function readFrame(buffer) {
 
 function handleClientMessage(client, message) {
   if (message.type === 'join') {
-    joinLobby(client, message.nickname);
+    joinLobby(client, message.nickname, message.mode);
     return;
   }
 
@@ -313,7 +334,7 @@ function handleClientMessage(client, message) {
   }
 }
 
-function joinLobby(client, rawNickname) {
+function joinLobby(client, rawNickname, rawMode) {
   if (client.joined) {
     return;
   }
@@ -324,13 +345,26 @@ function joinLobby(client, rawNickname) {
     return;
   }
 
-  if (getJoinedClients().length >= lobbyConfig.maxPlayers) {
+  const requestedMode = cleanGameMode(rawMode);
+  const currentPlayers = getJoinedClients();
+  if (currentPlayers.length === 0) {
+    lobby.mode = requestedMode;
+  }
+  else if (requestedMode !== lobby.mode) {
+    sendToClient(client, { type: 'error', message: `Lobby is for ${getModeLabel(lobby.mode)}` });
+    client.socket.end();
+    return;
+  }
+
+  const config = getLobbyConfig();
+  if (currentPlayers.length >= config.maxPlayers) {
     sendToClient(client, { type: 'error', message: 'Lobby is full' });
     client.socket.end();
     return;
   }
 
   client.nickname = makeUniqueNickname(cleanNickname(rawNickname));
+  client.mode = lobby.mode;
   client.joined = true;
 
   if (!lobby.openedAt) {
@@ -360,6 +394,7 @@ function removeClient(client) {
   if (getJoinedClients().length === 0) {
     lobby.openedAt = 0;
     lobby.countdownStartedAt = 0;
+    lobby.mode = 'multiplayer';
     lobby.started = false;
     lobby.gameSeed = '';
     lobby.gameStageIndex = 0;
@@ -379,24 +414,26 @@ function evaluateLobby() {
     return;
   }
 
+  const config = getLobbyConfig();
   const count = getJoinedClients().length;
-  if (count < lobbyConfig.minPlayers) {
+  if (count < config.minPlayers) {
     lobby.countdownStartedAt = 0;
     return;
   }
 
   const now = Date.now();
-  const waitExpired = lobby.openedAt && now - lobby.openedAt >= lobbyConfig.waitMs;
-  if (!lobby.countdownStartedAt && (count >= lobbyConfig.maxPlayers || waitExpired)) {
+  const waitExpired = lobby.openedAt && now - lobby.openedAt >= config.waitMs;
+  if (!lobby.countdownStartedAt && (count >= config.maxPlayers || waitExpired)) {
     lobby.countdownStartedAt = now;
   }
 
-  if (lobby.countdownStartedAt && now - lobby.countdownStartedAt >= lobbyConfig.countdownMs) {
+  if (lobby.countdownStartedAt && now - lobby.countdownStartedAt >= config.countdownMs) {
     startMatch(now);
   }
 }
 
 function startMatch(now = Date.now()) {
+  const config = getLobbyConfig();
   clearMatchRestartTimer();
   lobby.started = true;
   lobby.gameSeed = randomUUID();
@@ -407,7 +444,7 @@ function startMatch(now = Date.now()) {
   for (const client of getJoinedClients()) {
     client.playerState = {
       ...(client.playerState ?? {}),
-      lives: lobbyConfig.startingLives,
+      lives: config.startingLives,
       out: false
     };
   }
@@ -415,20 +452,24 @@ function startMatch(now = Date.now()) {
   broadcast({
     type: 'start',
     players: getPlayerList(),
-    lives: lobbyConfig.startingLives,
+    lives: config.startingLives,
     seed: lobby.gameSeed,
+    mode: lobby.mode,
+    minPlayers: config.minPlayers,
+    maxPlayers: config.maxPlayers,
     stageIndex: lobby.gameStageIndex,
     stageStartedAt: lobby.stageStartedAt
   });
 }
 
 function scheduleRestartIfAllPlayersOut() {
+  const config = getLobbyConfig();
   if (!lobby.started || lobby.restartAt) {
     return;
   }
 
   const players = getJoinedClients();
-  if (players.length < lobbyConfig.minPlayers) {
+  if (players.length < config.minPlayers) {
     return;
   }
 
@@ -439,17 +480,20 @@ function scheduleRestartIfAllPlayersOut() {
     return;
   }
 
-  lobby.restartAt = Date.now() + lobbyConfig.restartMs;
+  lobby.restartAt = Date.now() + config.restartMs;
   broadcast({
     type: 'matchOver',
     players: getPlayerList(),
+    mode: lobby.mode,
+    minPlayers: config.minPlayers,
+    maxPlayers: config.maxPlayers,
     restartAt: lobby.restartAt,
-    delayMs: lobbyConfig.restartMs
+    delayMs: config.restartMs
   });
-  broadcastSystem(`All players are out. Restarting in ${Math.ceil(lobbyConfig.restartMs / 1000)} seconds`);
+  broadcastSystem(`All players are out. Restarting in ${Math.ceil(config.restartMs / 1000)} seconds`);
 
   clearMatchRestartTimer();
-  matchRestartTimer = setTimeout(restartAfterMatchOver, lobbyConfig.restartMs);
+  matchRestartTimer = setTimeout(restartAfterMatchOver, config.restartMs);
 }
 
 function restartAfterMatchOver() {
@@ -459,7 +503,7 @@ function restartAfterMatchOver() {
   }
 
   lobby.restartAt = 0;
-  if (getJoinedClients().length >= lobbyConfig.minPlayers) {
+  if (getJoinedClients().length >= getLobbyConfig().minPlayers) {
     startMatch(Date.now());
     return;
   }
@@ -504,19 +548,21 @@ function stopLobbyTicker() {
 }
 
 function getLobbySnapshot() {
+  const config = getLobbyConfig();
   const now = Date.now();
   const waitRemaining = lobby.openedAt
-    ? Math.max(0, Math.ceil((lobbyConfig.waitMs - (now - lobby.openedAt)) / 1000))
-    : Math.ceil(lobbyConfig.waitMs / 1000);
+    ? Math.max(0, Math.ceil((config.waitMs - (now - lobby.openedAt)) / 1000))
+    : Math.ceil(config.waitMs / 1000);
   const countdownRemaining = lobby.countdownStartedAt
-    ? Math.max(0, Math.ceil((lobbyConfig.countdownMs - (now - lobby.countdownStartedAt)) / 1000))
+    ? Math.max(0, Math.ceil((config.countdownMs - (now - lobby.countdownStartedAt)) / 1000))
     : null;
 
   return {
     type: 'lobby',
     players: getPlayerList(),
-    minPlayers: lobbyConfig.minPlayers,
-    maxPlayers: lobbyConfig.maxPlayers,
+    mode: lobby.mode,
+    minPlayers: config.minPlayers,
+    maxPlayers: config.maxPlayers,
     waitRemaining,
     countdownRemaining,
     started: lobby.started,
@@ -529,13 +575,53 @@ function getJoinedClients() {
   return [...clients.values()].filter((client) => client.joined);
 }
 
+function getLobbyConfig() {
+  return lobbyConfigs[lobby.mode] ?? lobbyConfigs.multiplayer;
+}
+
+function cleanGameMode(mode) {
+  if (mode === 'team' || mode === '2v2') {
+    return mode;
+  }
+  return 'multiplayer';
+}
+
+function getModeLabel(mode) {
+  if (mode === 'team') {
+    return 'TEAM';
+  }
+  if (mode === '2v2') {
+    return '2 VS 2';
+  }
+  return 'MULTIPLAYER';
+}
+
 function getPlayerList() {
+  const config = getLobbyConfig();
   return getJoinedClients().map((client, index) => ({
     id: client.id,
     nickname: client.nickname,
     spawnIndex: index,
-    lives: client.playerState?.lives ?? lobbyConfig.startingLives
+    teamIndex: getTeamIndexForPlayerIndex(index),
+    lives: client.playerState?.lives ?? config.startingLives
   }));
+}
+
+function getTeamIndexForPlayerIndex(index) {
+  if (lobby.mode !== '2v2') {
+    return null;
+  }
+  return index < 2 ? 0 : 1;
+}
+
+function getTeamPlayersForClient(client) {
+  if (lobby.mode !== '2v2') {
+    return [];
+  }
+  const players = getJoinedClients();
+  const playerIndex = players.findIndex((joinedClient) => joinedClient.id === client.id);
+  const teamIndex = getTeamIndexForPlayerIndex(playerIndex);
+  return players.filter((_, index) => getTeamIndexForPlayerIndex(index) === teamIndex);
 }
 
 function makeUniqueNickname(nickname) {
@@ -588,11 +674,21 @@ function advanceStage(client, message) {
   lobby.stageStartedAt = Date.now();
 
   const clearedStage = Math.max(1, Math.trunc(Number(message.clearedStage)) || expectedStage);
+  const teamWinners = lobby.mode === '2v2' ? getTeamPlayersForClient(client) : [];
+  const winners = lobby.mode === 'team'
+    ? getJoinedClients().map((joinedClient) => joinedClient.nickname)
+    : teamWinners.length > 0
+      ? teamWinners.map((joinedClient) => joinedClient.nickname)
+      : [client.nickname];
   const syncMessage = {
     type: 'stageSync',
     stageIndex: lobby.gameStageIndex,
     stageStartedAt: lobby.stageStartedAt,
     winner: client.nickname,
+    winnerTeam: lobby.mode === '2v2'
+      ? getTeamIndexForPlayerIndex(getJoinedClients().findIndex((joinedClient) => joinedClient.id === client.id))
+      : null,
+    winners,
     clearedStage,
     complete
   };
@@ -601,12 +697,13 @@ function advanceStage(client, message) {
 }
 
 function cleanPlayerState(message) {
+  const config = getLobbyConfig();
   return {
     x: cleanNumber(message.x),
     y: cleanNumber(message.y),
     direction: cleanDirection(message.direction),
     moving: Boolean(message.moving),
-    lives: Math.max(0, Math.min(lobbyConfig.startingLives, Number(message.lives) || 0)),
+    lives: Math.max(0, Math.min(config.startingLives, Number(message.lives) || 0)),
     out: Boolean(message.out),
     at: Date.now()
   };

@@ -94,6 +94,9 @@ class MultiplayerClient {
         this.socket = null;
         this.playerId = '';
         this.nickname = '';
+        this.gameMode = 'multiplayer';
+        this.minPlayers = 2;
+        this.maxPlayers = 4;
         this.players = [];
         this.messages = [];
         this.screen = 'hidden';
@@ -172,8 +175,11 @@ class MultiplayerClient {
         }
     }
 
-    showNickname() {
+    showNickname(gameMode = 'multiplayer') {
         this.disconnect();
+        this.gameMode = gameMode;
+        this.minPlayers = this.getModeMinPlayers(gameMode);
+        this.maxPlayers = this.getModeMaxPlayers(gameMode);
         this.nickname = '';
         this.playerId = '';
         this.players = [];
@@ -203,7 +209,7 @@ class MultiplayerClient {
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
         this.socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
         this.socket.addEventListener('open', () => {
-            this.send({ type: 'join', nickname });
+            this.send({ type: 'join', nickname, mode: this.gameMode });
         });
         this.socket.addEventListener('message', (event) => {
             try {
@@ -233,10 +239,15 @@ class MultiplayerClient {
     handleMessage(message) {
         if (message.type === 'welcome') {
             this.playerId = message.id;
+            this.minPlayers = message.minPlayers ?? this.minPlayers;
+            this.maxPlayers = message.maxPlayers ?? this.maxPlayers;
             return;
         }
 
         if (message.type === 'lobby') {
+            this.gameMode = message.mode ?? this.gameMode;
+            this.minPlayers = message.minPlayers ?? this.minPlayers;
+            this.maxPlayers = message.maxPlayers ?? this.maxPlayers;
             this.players = message.players ?? [];
             this.renderLobby(message);
             if (!message.started && this.game.state === 'matchover') {
@@ -281,20 +292,24 @@ class MultiplayerClient {
         if (message.type === 'playerLeft') {
             this.players = this.players.filter((player) => player.id !== message.id);
             this.game.removeRemotePlayer(message.id);
-            this.playingCounter.textContent = `${this.players.length} / 4`;
+            this.playingCounter.textContent = `${this.players.length} / ${this.maxPlayers}`;
             return;
         }
 
         if (message.type === 'stageSync') {
+            const winners = this.game.getStageWinnerText(message);
             const text = message.complete
-                ? `${message.winner} WINS THE GAME`
-                : `${message.winner} WON STAGE ${message.clearedStage}`;
+                ? `${winners} WINS THE GAME`
+                : `${winners} WON STAGE ${message.clearedStage}`;
             this.addMessage({ nickname: 'SYSTEM', text, system: true });
             this.game.syncMultiplayerStage(message);
             return;
         }
 
         if (message.type === 'matchOver') {
+            this.gameMode = message.mode ?? this.gameMode;
+            this.minPlayers = message.minPlayers ?? this.minPlayers;
+            this.maxPlayers = message.maxPlayers ?? this.maxPlayers;
             this.players = message.players ?? this.players;
             this.addMessage({ nickname: 'SYSTEM', text: 'ALL PLAYERS ARE OUT', system: true });
             this.game.showMatchOver(message);
@@ -302,9 +317,18 @@ class MultiplayerClient {
         }
 
         if (message.type === 'start') {
+            this.gameMode = message.mode ?? this.gameMode;
+            this.minPlayers = message.minPlayers ?? this.minPlayers;
+            this.maxPlayers = message.maxPlayers ?? this.maxPlayers;
             this.players = message.players ?? [];
             this.addMessage({ nickname: 'SYSTEM', text: 'GAME STARTED', system: true });
-            this.game.startMultiplayerGame(this.players, message.seed, message.stageIndex, message.stageStartedAt);
+            this.game.startMultiplayerGame(
+                this.players,
+                message.seed,
+                message.stageIndex,
+                message.stageStartedAt,
+                this.gameMode
+            );
             return;
         }
 
@@ -315,8 +339,8 @@ class MultiplayerClient {
 
     renderLobby(snapshot) {
         const count = this.players.length;
-        const maxPlayers = snapshot.maxPlayers ?? 4;
-        const minPlayers = snapshot.minPlayers ?? 2;
+        const maxPlayers = snapshot.maxPlayers ?? this.maxPlayers;
+        const minPlayers = snapshot.minPlayers ?? this.minPlayers;
         this.counter.textContent = `${count} / ${maxPlayers}`;
         this.playingCounter.textContent = `${count} / ${maxPlayers}`;
 
@@ -327,12 +351,15 @@ class MultiplayerClient {
             this.lobbyStatus.textContent = `WAITING FOR ${minPlayers - count} MORE PLAYER`;
         }
         else {
-            this.lobbyStatus.textContent = `WAITING FOR PLAYER 4 - ${snapshot.waitRemaining}s`;
+            this.lobbyStatus.textContent = `WAITING FOR PLAYER ${maxPlayers} - ${snapshot.waitRemaining}s`;
         }
 
         const items = this.players.map((player) => {
             const item = document.createElement('li');
-            item.textContent = `${player.nickname} - ${player.lives} LIVES`;
+            const teamLabel = this.gameMode === '2v2' && Number.isFinite(player.teamIndex)
+                ? `T${player.teamIndex + 1} - `
+                : '';
+            item.textContent = `${teamLabel}${player.nickname} - ${player.lives} LIVES`;
             if (player.id === this.playerId) {
                 item.dataset.self = 'true';
             }
@@ -350,16 +377,34 @@ class MultiplayerClient {
             player.lives = message.lives;
         }
         player.out = Boolean(message.out);
-        this.playingCounter.textContent = `${this.players.length} / 4`;
+        this.playingCounter.textContent = `${this.players.length} / ${this.maxPlayers}`;
     }
 
     showPlayingChat() {
         this.setScreen('playing');
-        this.playingCounter.textContent = `${this.players.length} / 4`;
+        this.playingCounter.textContent = `${this.players.length} / ${this.maxPlayers}`;
     }
 
     getPlayerCount() {
         return this.players.length;
+    }
+
+    getMaxPlayers() {
+        return this.maxPlayers;
+    }
+
+    getModeMinPlayers(gameMode) {
+        if (gameMode === 'team') {
+            return 1;
+        }
+        if (gameMode === '2v2') {
+            return 4;
+        }
+        return 2;
+    }
+
+    getModeMaxPlayers(gameMode) {
+        return gameMode === 'team' ? 2 : 4;
     }
 
     getOwnPlayer() {
@@ -491,6 +536,10 @@ class VanillaBombermanGame {
             }
             if (this.state === 'menu') {
                 this.handleMenuPointer(event);
+                return;
+            }
+            if (this.state === 'coop') {
+                this.handleCoopPointer(event);
             }
         });
         this.state = 'loading';
@@ -508,9 +557,11 @@ class VanillaBombermanGame {
         this.transitionAction = null;
         this.pauseSelection = 0;
         this.menuSelection = 0;
+        this.coopSelection = 0;
         this.matchOverSelection = 0;
         this.pauseReturnState = 'playing';
         this.mode = 'solo';
+        this.multiplayerMode = 'multiplayer';
         this.multiplayerPlayers = [];
         this.remotePlayers = new Map();
         this.lastMultiplayerStateSent = 0;
@@ -555,6 +606,11 @@ class VanillaBombermanGame {
 
         if (this.state === 'menu') {
             this.handleMenuInput();
+            return;
+        }
+
+        if (this.state === 'coop') {
+            this.handleCoopInput();
             return;
         }
 
@@ -661,6 +717,7 @@ class VanillaBombermanGame {
 
     startSoloGame() {
         this.mode = 'solo';
+        this.multiplayerMode = 'multiplayer';
         this.multiplayerPlayers = [];
         this.remotePlayers.clear();
         this.multiplayerSeed = '';
@@ -672,15 +729,17 @@ class VanillaBombermanGame {
         this.startNewGame();
     }
 
-    openMultiplayerNickname() {
+    openMultiplayerNickname(gameMode = 'multiplayer') {
         this.mode = 'multiplayer';
+        this.multiplayerMode = gameMode;
         this.state = 'nickname';
         this.input.clearPressed();
-        this.multiplayer.showNickname();
+        this.multiplayer.showNickname(gameMode);
     }
 
-    startMultiplayerGame(players, seed, stageIndex = 0, stageStartedAt = Date.now()) {
+    startMultiplayerGame(players, seed, stageIndex = 0, stageStartedAt = Date.now(), gameMode = 'multiplayer') {
         this.mode = 'multiplayer';
+        this.multiplayerMode = gameMode;
         this.multiplayerPlayers = players;
         this.remotePlayers.clear();
         this.multiplayerSeed = seed || '';
@@ -743,7 +802,7 @@ class VanillaBombermanGame {
 
     syncMultiplayerStage(message) {
         this.stageAdvancePending = false;
-        const winner = message.winner || 'PLAYER';
+        const winner = this.getStageWinnerText(message);
         const clearedStage = message.clearedStage ?? this.stageIndex + 1;
 
         if (message.complete || message.stageIndex >= STAGES.length) {
@@ -770,10 +829,35 @@ class VanillaBombermanGame {
         this.showMessage(`${winner} WON STAGE ${clearedStage}`, 1600);
     }
 
+    getStageWinnerText(message) {
+        if (this.multiplayer.gameMode === 'team' || this.multiplayer.gameMode === '2v2') {
+            const winners = Array.isArray(message.winners) && message.winners.length > 0
+                ? message.winners
+                : this.getFallbackWinnerNames(message);
+            return winners.filter(Boolean).join(' AND ') || 'TEAM';
+        }
+        return message.winner || 'PLAYER';
+    }
+
+    getFallbackWinnerNames(message) {
+        if (this.multiplayer.gameMode !== '2v2') {
+            return this.multiplayer.players.map((player) => player.nickname);
+        }
+        if (!Number.isFinite(message.winnerTeam)) {
+            return [message.winner || 'PLAYER'];
+        }
+        return this.multiplayer.players
+            .filter((player) => player.teamIndex === message.winnerTeam)
+            .map((player) => player.nickname);
+    }
+
     handleMenuInput() {
-        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up) ||
-            this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
-            this.menuSelection = this.menuSelection === 0 ? 1 : 0;
+        const buttons = this.getMainMenuButtons();
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up)) {
+            this.menuSelection = (this.menuSelection + buttons.length - 1) % buttons.length;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
+            this.menuSelection = (this.menuSelection + 1) % buttons.length;
         }
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.menuSelect) ||
             this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
@@ -806,7 +890,65 @@ class VanillaBombermanGame {
             this.startSoloGame();
             return;
         }
-        this.openMultiplayerNickname();
+        if (this.menuSelection === 1) {
+            this.openMultiplayerNickname();
+            return;
+        }
+        this.openCoopMenu();
+    }
+
+    openCoopMenu() {
+        this.state = 'coop';
+        this.coopSelection = 0;
+        this.message = '';
+        this.input.clearPressed();
+    }
+
+    handleCoopInput() {
+        const buttons = this.getCoopMenuButtons();
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+            this.state = 'menu';
+            this.input.clearPressed();
+            return;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up)) {
+            this.coopSelection = (this.coopSelection + buttons.length - 1) % buttons.length;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
+            this.coopSelection = (this.coopSelection + 1) % buttons.length;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.menuSelect) ||
+            this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
+            this.activateCoopSelection();
+        }
+    }
+
+    handleCoopPointer(event) {
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (event.clientX - rect.left) * scaleX;
+        const y = (event.clientY - rect.top) * scaleY;
+        const selectedIndex = this.getCoopMenuButtons().findIndex((button) => (
+            x >= button.x &&
+            x <= button.x + button.width &&
+            y >= button.y &&
+            y <= button.y + button.height
+        ));
+        if (selectedIndex < 0) {
+            return;
+        }
+        this.coopSelection = selectedIndex;
+        this.activateCoopSelection();
+    }
+
+    activateCoopSelection() {
+        const option = this.getCoopMenuButtons()[this.coopSelection];
+        if (option.id === 'team' || option.id === '2v2') {
+            this.openMultiplayerNickname(option.id);
+            return;
+        }
+        this.showMessage(`${option.label} NOT IMPLEMENTED`, 1200);
     }
 
     pauseGame() {
@@ -841,6 +983,7 @@ class VanillaBombermanGame {
         this.multiplayer.hide();
         this.multiplayer.disconnect();
         this.mode = 'solo';
+        this.multiplayerMode = 'multiplayer';
         this.state = 'menu';
         this.multiplayerPlayers = [];
         this.remotePlayers.clear();
@@ -1719,8 +1862,12 @@ class VanillaBombermanGame {
             this.renderMenu();
             return;
         }
+        if (this.state === 'coop') {
+            this.renderCoopMenu();
+            return;
+        }
         if (this.state === 'nickname') {
-            this.renderMultiplayerBackdrop('MULTIPLAYER');
+            this.renderMultiplayerBackdrop(this.getNetworkModeTitle());
             return;
         }
         if (this.state === 'lobby') {
@@ -1761,6 +1908,23 @@ class VanillaBombermanGame {
         }
     }
 
+    renderCoopMenu() {
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillRect(0, 0, this.config.width, this.config.height);
+        const title = this.assets.title;
+        if (title?.complete) {
+            this.ctx.drawImage(title, this.config.width / 2 - 230, 92, 460, 92);
+        }
+        else {
+            this.drawCenteredText('BOMBERMAN', 46, 137);
+        }
+        this.drawCenteredText('CO-OP MODE', 26, 245);
+        this.drawCoopButtons();
+        if (this.message && performance.now() < this.messageUntil) {
+            this.drawCenteredText(this.message, 14, 464);
+        }
+    }
+
     renderMultiplayerBackdrop(titleText) {
         this.ctx.fillStyle = '#000000';
         this.ctx.fillRect(0, 0, this.config.width, this.config.height);
@@ -1772,6 +1936,16 @@ class VanillaBombermanGame {
             this.drawCenteredText('BOMBERMAN', 46, 116);
         }
         this.drawCenteredText(titleText, 26, 205);
+    }
+
+    getNetworkModeTitle() {
+        if (this.multiplayer.gameMode === 'team') {
+            return 'CO-OP TEAM';
+        }
+        if (this.multiplayer.gameMode === '2v2') {
+            return '2 VS 2';
+        }
+        return 'MULTIPLAYER';
     }
 
     drawMenuButtons() {
@@ -1794,11 +1968,40 @@ class VanillaBombermanGame {
         this.ctx.textBaseline = 'alphabetic';
     }
 
+    drawCoopButtons() {
+        const buttons = this.getCoopMenuButtons();
+        for (let index = 0; index < buttons.length; index++) {
+            const button = buttons[index];
+            const selected = index === this.coopSelection;
+            this.ctx.fillStyle = selected ? '#bdbd16' : '#111111';
+            this.ctx.fillRect(button.x, button.y, button.width, button.height);
+            this.ctx.strokeStyle = selected ? '#ffffff' : '#777777';
+            this.ctx.lineWidth = 2;
+            this.ctx.strokeRect(button.x, button.y, button.width, button.height);
+            this.ctx.fillStyle = selected ? '#000000' : '#ffffff';
+            this.ctx.font = '20px BitBold, monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2 + 1);
+        }
+        this.ctx.textAlign = 'left';
+        this.ctx.textBaseline = 'alphabetic';
+    }
+
     getMainMenuButtons() {
         const x = this.config.width / 2 - 145;
         return [
             { label: 'SOLO', x, y: 288, width: 290, height: 46 },
-            { label: 'MULTIPLAYER', x, y: 350, width: 290, height: 46 }
+            { label: 'MULTIPLAYER', x, y: 350, width: 290, height: 46 },
+            { label: 'CO-OP', x, y: 412, width: 290, height: 46 }
+        ];
+    }
+
+    getCoopMenuButtons() {
+        const x = this.config.width / 2 - 145;
+        return [
+            { id: 'team', label: 'TEAM', x, y: 306, width: 290, height: 46 },
+            { id: '2v2', label: '2 VS 2', x, y: 368, width: 290, height: 46 }
         ];
     }
 
@@ -1848,7 +2051,7 @@ class VanillaBombermanGame {
             this.ctx.fillText(`LIVES ${this.lives}`, 350, 34);
             this.ctx.fillText(`SCORE ${this.score}`, 500, 34);
             this.ctx.fillText(`STAGE ${this.stageIndex + 1}`, 660, 34);
-            this.ctx.fillText(`PLAYERS ${this.multiplayer.getPlayerCount()}/4`, 800, 34);
+            this.ctx.fillText(`PLAYERS ${this.multiplayer.getPlayerCount()}/${this.multiplayer.getMaxPlayers()}`, 800, 34);
             return;
         }
         this.ctx.font = '16px BitBold, monospace';
