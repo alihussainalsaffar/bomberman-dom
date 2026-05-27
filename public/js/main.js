@@ -34,7 +34,7 @@ const IMAGE_SOURCES = {
     enemy: '/game/sprites/enemies/ballom.png'
 };
 const FRAME_DATA = {
-    player: { width: 16, height: 16 },
+    player: { width: 15, height: 16 },
     bomb: { width: 17, height: 18 },
     enemy: { width: 16, height: 16 },
     softWall: { width: 16, height: 16 }
