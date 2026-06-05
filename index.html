@@ -19,65 +19,7 @@
     <title>Bomberman (NES)</title>
   </head>
   <body>
-    <main>
-      <div id="bomberman-container"></div>
-
-      <div id="game-controls">
-        <button id="open-controls" type="button">How to play?</button>
-      </div>
-
-      <dialog id="controls-modal">
-        <form method="dialog" class="btn-close">
-          <button type="submit" autofocus>x</button>
-        </form>
-
-        <div class="dialog-body">
-          <section>
-            <div>
-              <img
-                src="/images/arrow-keys.png"
-                width="90"
-                height="60"
-                alt="Key Up"
-              />
-            </div>
-
-            <p>To move your player</p>
-          </section>
-
-          <section>
-            <img src="/images/x-key.png" width="60" height="60" alt="Key Up" />
-
-            <p>To put any bomb</p>
-          </section>
-
-          <section>
-            <img
-              src="/images/space-key.png"
-              width="60"
-              height="60"
-              alt="Key Up"
-            />
-
-            <p>To explode a bomb</p>
-          </section>
-
-          <section>
-            <img src="/images/s-key.png" width="60" height="60" alt="Key Up" />
-
-            <p>To save the game</p>
-          </section>
-        </div>
-      </dialog>
-    </main>
-
+    <div id="app"></div>
     <script type="module" src="/js/bootstrap.js"></script>
-    <script>
-      document
-        .querySelector('#open-controls')
-        .addEventListener('click', () =>
-          document.querySelector('#controls-modal').showModal()
-        );
-    </script>
   </body>
 </html>
