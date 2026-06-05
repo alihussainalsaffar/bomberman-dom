@@ -35,7 +35,7 @@ const IMAGE_SOURCES = {
     enemy: '/game/sprites/enemies/ballom.png'
 };
 const FRAME_DATA = {
-    player: { width: 16, height: 16 },
+    player: { width: 15, height: 16 },
     bomb: { width: 17, height: 18 },
     enemy: { width: 16, height: 16 },
     softWall: { width: 16, height: 16 }
@@ -583,6 +583,79 @@ class MultiplayerClient {
     }
 }
 
+const AUDIO_SOURCES = {
+    title:         '/game/music/stage/title-screen.mp3',
+    stageTheme:    '/game/music/stage/stage-theme.mp3',
+    findDoor:      '/game/music/character/find_the_door.mp3',
+    levelStart:    '/game/music/stage/level-start.mp3',
+    levelComplete: '/game/music/stage/level-complete.mp3',
+    bonusTheme:    '/game/music/stage/bonus-theme.mp3',
+    gameOver:      '/game/music/stage/game-over.mp3',
+    putBomb:       '/game/music/bomb/put-bomb.wav',
+    explosion:     '/game/music/bomb/explosion.mp3',
+    powerUp:       '/game/music/character/power-up.wav',
+    died:          '/game/music/character/just-died.mp3',
+    lose:          '/game/music/character/lose.wav',
+    lastEnemy:     '/game/music/enemy/last-enemy.wav',
+    walk1:         '/game/music/character/walk.mp3',
+    walk2:         '/game/music/character/walk-2.mp3',
+};
+
+class AudioManager {
+    constructor() {
+        this._music = null;
+        this._musicKey = null;
+        this._walkToggle = false;
+        this._walkCooldown = 0;
+    }
+
+    playMusic(key) {
+        if (this._musicKey === key && this._music && !this._music.paused) {
+            return;
+        }
+        this._stopMusic();
+        const audio = new Audio(AUDIO_SOURCES[key]);
+        audio.loop = true;
+        audio.volume = 0.45;
+        this._music = audio;
+        this._musicKey = key;
+        audio.play().catch(() => {});
+    }
+
+    stopMusic() {
+        this._stopMusic();
+        this._musicKey = null;
+    }
+
+    _stopMusic() {
+        if (this._music) {
+            this._music.pause();
+            this._music.currentTime = 0;
+            this._music = null;
+        }
+    }
+
+    playSound(key) {
+        const src = AUDIO_SOURCES[key];
+        if (!src) return;
+        const audio = new Audio(src);
+        audio.volume = 0.7;
+        audio.play().catch(() => {});
+    }
+
+    playWalk(dt) {
+        this._walkCooldown -= dt;
+        if (this._walkCooldown > 0) return;
+        this._walkCooldown = 0.32;
+        this._walkToggle = !this._walkToggle;
+        this.playSound(this._walkToggle ? 'walk1' : 'walk2');
+    }
+
+    resetWalk() {
+        this._walkCooldown = 0;
+    }
+}
+
 export class VanillaBombermanGame {
     constructor(config) {
         this.config = config;
@@ -652,11 +725,13 @@ export class VanillaBombermanGame {
         this.door = null;
         this.powerState = this._getDefaultPowerState();
         this.multiplayer = new MultiplayerClient(this);
+        this.audio = new AudioManager();
     }
 
     async start() {
         this.assets = await loadImages(IMAGE_SOURCES);
         this.state = 'menu';
+        this.audio.playMusic('title');
         requestAnimationFrame((time) => this.loop(time));
     }
 
@@ -731,6 +806,7 @@ export class VanillaBombermanGame {
 
         if (this.state === 'gameover' || this.state === 'complete') {
             if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
+                this.audio.playMusic('title');
                 this.state = 'menu';
                 if (this.mode === 'multiplayer') {
                     this.multiplayer.hide();
@@ -868,6 +944,13 @@ export class VanillaBombermanGame {
         }
         this.showMessage(`STAGE ${this.stageIndex + 1}`, 1400);
         this.input.clearPressed();
+        this.audio.stopMusic();
+        this.audio.playSound('levelStart');
+        setTimeout(() => {
+            if (this.state === 'playing' || this.state === 'transition') {
+                this.audio.playMusic('stageTheme');
+            }
+        }, 2500);
     }
 
     isMatchActive() {
@@ -1458,6 +1541,11 @@ export class VanillaBombermanGame {
         if (dx > 0) this.player.direction = 'right';
         if (dy < 0) this.player.direction = 'up';
         if (dy > 0) this.player.direction = 'down';
+        if (this.player.moving) {
+            this.audio.playWalk(dt);
+        } else {
+            this.audio.resetWalk();
+        }
         this.moveCircle(this.player, dx * this.player.speed * dt, 0, false);
         this.moveCircle(this.player, 0, dy * this.player.speed * dt, false);
         for (const bomb of this.bombs) {
@@ -1648,6 +1736,7 @@ export class VanillaBombermanGame {
             ownerId: '',
             ignorePlayer: true
         });
+        this.audio.playSound('putBomb');
     }
 
     getOwnBombCount() {
@@ -1689,6 +1778,7 @@ export class VanillaBombermanGame {
         if (!this.bombs.includes(bomb)) {
             return;
         }
+        this.audio.playSound('explosion');
         this.bombs = this.bombs.filter((item) => item !== bomb);
         const cells = this.getExplosionCells(bomb.col, bomb.row);
         this.explosions.push({ cells, ttlMs: this.config.explosionMs });
@@ -1728,6 +1818,7 @@ export class VanillaBombermanGame {
                 this.score += killedEnemyCount * 100;
             }
         } else {
+            const prevCount = this.enemies.length;
             this.enemies = this.enemies.filter((enemy) => {
                 if (cells.some((cell) => this.entityTouchesCell(enemy, cell))) {
                     this.score += 100;
@@ -1735,6 +1826,16 @@ export class VanillaBombermanGame {
                 }
                 return true;
             });
+            if (this.enemies.length < prevCount) {
+                if (this.enemies.length === 0) {
+                    this.audio.playSound('lastEnemy');
+                    setTimeout(() => {
+                        if (this.state === 'playing' || this.state === 'transition') {
+                            this.audio.playMusic('findDoor');
+                        }
+                    }, 800);
+                }
+            }
         }
         for (const other of [...this.bombs]) {
             if (cells.some((cell) => cell.col === other.col && cell.row === other.row)) {
@@ -1771,6 +1872,7 @@ export class VanillaBombermanGame {
         this.lives = Math.max(0, this.lives - 1);
         this.sendMultiplayerPlayerState(performance.now(), true);
         if (this.lives > 0) {
+            this.audio.playSound('died');
             this.showMessage(`${message} - ${this.lives} LEFT`, 1200);
             this.state = 'transition';
             this.transitionUntil = performance.now() + 700;
@@ -1785,6 +1887,8 @@ export class VanillaBombermanGame {
             return;
         }
         localStorage.removeItem(SAVE_KEY);
+        this.audio.playSound('lose');
+        setTimeout(() => this.audio.playMusic('gameOver'), 1200);
         this.state = 'gameover';
     }
 
@@ -1830,6 +1934,7 @@ export class VanillaBombermanGame {
     }
 
     applyPowerUp(type) {
+        this.audio.playSound('powerUp');
         if (type === 'bomb') {
             this.powerState.maxBombs++;
         }
@@ -1862,8 +1967,13 @@ export class VanillaBombermanGame {
             return;
         }
         this.stageIndex = nextStageIndex;
+        this.audio.stopMusic();
+        this.audio.playSound('levelComplete');
         if (this.stageIndex >= STAGES.length) {
             localStorage.removeItem(SAVE_KEY);
+            this.audio.stopMusic();
+            this.audio.playSound('levelComplete');
+            setTimeout(() => this.audio.playMusic('bonusTheme'), 2000);
             this.state = 'complete';
             return;
         }
