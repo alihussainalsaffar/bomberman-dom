@@ -13,6 +13,9 @@ dist
 dist-ssr
 *.local
 
+# Local-only folder — never pushed
+local-repo/
+
 # Editor directories and files
 .claude
 .idea
