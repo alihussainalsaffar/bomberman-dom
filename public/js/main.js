@@ -26,7 +26,10 @@ const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
     softWall: '/game/sprites/wall/wall.png',
-    player: '/game/sprites/player/walking.png',
+    playerLeft:  '/game/sprites/player/walking_left.png',
+    playerRight: '/game/sprites/player/walking_right.png',
+    playerDown:  '/game/sprites/player/walking_down.png',
+    playerUp:    '/game/sprites/player/walking_up.png',
     bomb: '/game/sprites/bomb/bomb.png',
     door: '/game/images/door.png',
     bombUp: '/game/images/power-up/bomb-up.png',
@@ -35,7 +38,7 @@ const IMAGE_SOURCES = {
     enemy: '/game/sprites/enemies/ballom.png'
 };
 const FRAME_DATA = {
-    player: { width: 15, height: 16 },
+    player: { width: 16, height: 16 },
     bomb: { width: 17, height: 18 },
     enemy: { width: 16, height: 16 },
     softWall: { width: 16, height: 16 }
@@ -1991,7 +1994,7 @@ export class VanillaBombermanGame {
         this.showMessage('GAME SAVED', 900);
     }
 
-    
+
 
     moveCircle(entity, dx, dy, ignoreSoftWalls) {
         if (dx === 0 && dy === 0) {
@@ -2442,8 +2445,10 @@ export class VanillaBombermanGame {
     }
 
     drawPlayerEntity(player, time, isRemote) {
-        const frame = 7;
-        const image = this.assets.player;
+        const dir = player.direction ?? 'down';
+        const imageKey = `player${dir.charAt(0).toUpperCase()}${dir.slice(1)}`;
+        const image = this.assets[imageKey];
+        const frame = player.moving ? Math.floor(time / 150) % 3 : 1;
         if (image?.complete) {
             const size = isRemote ? 32 : 34;
             const wrapper = this.addNode(`entity player${isRemote ? ' remote' : ''}`, {
