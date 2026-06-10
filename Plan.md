@@ -10,6 +10,13 @@ Each player starts in one of the **4 corners** of the map with **3 lives**. Play
 
 **Stage completion mechanic (current solo remnant):** The solo mode has a hidden door and enemy AI progression across 5 stages — this is legacy behavior and is considered a bonus/optional feature, not the core game.
 
+**Confirmed working (tested):**
+- Multiplayer mode (2–4 players connecting and playing together)
+- Co-op mode (team and 2v2 flows)
+- WebSocket chat (players can message each other in real time)
+- Nickname entry and lobby waiting screen
+- WebSocket sync for player state, bombs, and map updates
+
 **Current tech stack:**
 - Vanilla JS ES modules
 - **HTML5 Canvas** for all gameplay rendering ← violates the project spec
@@ -35,14 +42,10 @@ The framework (`h`, `createApp`, `createStore`) is currently limited to the mult
 
 ### High Priority
 
-#### 3. Multiplayer Is Treated as Optional — It Is the Core
-The previous plan proposed removing Multiplayer and Co-op. This is wrong. The project requirement is a **multiplayer-first** game (2–4 players, last man standing). Solo mode is the optional bonus.
-
-#### 4. Lobby Timer Logic Is Incomplete
-The server has a `countdownMs` value but the exact spec behavior is not fully implemented:
+#### 3. Lobby Timer Logic Needs Verification
+The server has a `countdownMs` value. The exact spec behavior must be confirmed against:
 - If **2+ players** join and **4 is not reached within 20 seconds** → a 10-second countdown starts
 - If **4 players** join before the 20 seconds expire → the 10-second countdown starts immediately
-This logic needs to be verified and corrected in `server.js`.
 
 #### 5. No Performance Guarantees
 The game has no enforced 60fps target, no frame drop detection, and `requestAnimationFrame` is used inconsistently. The spec requires the game to run at **60fps at all times** with no frame drops and proper RAF usage.
@@ -70,9 +73,9 @@ Pressing `S` saves to `localStorage` but there is no way to load it back — no 
 
 1. **Migrate game rendering from Canvas to DOM** using `h()` and the framework — map grid, hard walls, soft blocks, players, bombs, explosions, power-ups must all become DOM elements (divs/spans styled with CSS)
 2. **Enforce 60fps game loop** — use `requestAnimationFrame` correctly, measure frame timing, skip or defer non-critical work to maintain frame rate; integrate `PerformanceMonitor` properly
-3. **Fix lobby timer logic** — implement the exact spec rules: 20-second wait window, 10-second countdown triggered by either 4 players or 2+ players after 20s
-4. **Multiplayer nickname + lobby screen** — already partially built; ensure it is fully framework-driven and covers all edge cases (disconnect, rejoin, player count display)
-5. **Real-time WebSocket chat** — in-game chat panel for all connected players; already partially implemented, must be completed and integrated with the DOM-based game view
+3. **Verify and polish lobby timer logic** — confirm the 20s window and 10s countdown match the spec exactly
+4. **Polish multiplayer nickname + lobby screen** — confirmed working; needs edge case handling (disconnect mid-lobby, rejoin, player count display accuracy)
+5. **Polish WebSocket chat** — confirmed working; needs UI adjustments and integration with the DOM-based game view once canvas is removed
 
 ### Priority 2 — Game Improvements
 
@@ -204,7 +207,7 @@ Pressing `S` saves to `localStorage` but there is no way to load it back — no 
 - Rebuild the **Pause Menu** using the framework: Continue, Restart Stage, Settings, Quit to Main Menu
 - Rebuild the **Game Over screen**: Restart, Go to Main Menu buttons
 - Build the **Game Win screen**: winner display, final score, save to leaderboard
-- Complete the **in-game chat panel** via WebSockets (already partially built in `MultiplayerClient`)
+- Polish the **in-game chat panel** via WebSockets (confirmed working; needs UI adjustments)
 - Build the **Leaderboard screen**: top 10 scores from `localStorage`, shown on main menu
 - Ensure the **nickname entry** and **lobby waiting screen** are fully framework-driven with live player counter
 
@@ -228,8 +231,8 @@ Pressing `S` saves to `localStorage` but there is no way to load it back — no 
 | 2 | 60fps RAF game loop + performance monitoring | 1 | Critical |
 | 3 | Migrate player rendering + fix animation | 2 | Critical |
 | 4 | Migrate bombs + explosions to DOM | 3 | Critical |
-| 5 | Fix lobby timer (20s window / 10s countdown) | 3 | Critical |
-| 6 | Complete WebSocket chat | 4 | Critical |
+| 5 | Verify + polish lobby timer (20s window / 10s countdown) | 3 | High |
+| 6 | Polish WebSocket chat UI | 4 | Medium |
 | 7 | New main menu (New Journey, Continue, Settings) | 4 | High |
 | 8 | Settings screen (audio, key bindings) | 4 | High |
 | 9 | Improved pause menu | 4 | High |
