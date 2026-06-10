@@ -5,6 +5,7 @@ import {
 } from './config/GameRuntimeConfig.js';
 import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
+import { createMainMenuUI } from './ui/MainMenuUI.js';
 
 const SAVE_KEY = '_bombermanJS_vanilla_save';
 const DIRECTIONS = {
@@ -729,6 +730,7 @@ export class VanillaBombermanGame {
         this.powerState = this._getDefaultPowerState();
         this.multiplayer = new MultiplayerClient(this);
         this.audio = new AudioManager();
+        this.mainMenuUI = null;
     }
 
     async start() {
@@ -1031,20 +1033,21 @@ export class VanillaBombermanGame {
     }
 
     handleMenuInput() {
-        const buttons = this.getMainMenuButtons();
+        if (!this.mainMenuUI) return;
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up)) {
-            this.menuSelection = (this.menuSelection + buttons.length - 1) % buttons.length;
+            this.mainMenuUI.navigate(-1);
         }
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
-            this.menuSelection = (this.menuSelection + 1) % buttons.length;
+            this.mainMenuUI.navigate(1);
         }
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.menuSelect) ||
             this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
-            this.activateMenuSelection();
+            this.mainMenuUI.activate();
         }
     }
 
     handleMenuPointer(event) {
+        if (this.mainMenuUI) return;
         const rect = this.surface.getBoundingClientRect();
         const scaleX = this.config.width / rect.width;
         const scaleY = this.config.height / rect.height;
@@ -2085,8 +2088,14 @@ export class VanillaBombermanGame {
                 return;
             }
             if (this.state === 'menu') {
-                this.renderMenu();
+                if (!this.mainMenuUI) {
+                    this.mainMenuUI = this._createMainMenu();
+                }
                 return;
+            }
+            if (this.mainMenuUI) {
+                this.mainMenuUI.destroy();
+                this.mainMenuUI = null;
             }
             if (this.state === 'coop') {
                 this.renderCoopMenu();
@@ -2132,6 +2141,34 @@ export class VanillaBombermanGame {
         this.committedRenderNodes = this.renderNodes;
         this.renderNodes = [];
         this.renderStore.update({ version: ++this.renderVersion });
+    }
+
+    _createMainMenu() {
+        return createMainMenuUI({
+            surface:      this.surface,
+            hasSave:      !!localStorage.getItem(SAVE_KEY),
+            onSolo:       () => { this.mainMenuUI = null; this.startSoloGame(); },
+            onMultiplayer:() => { this.mainMenuUI = null; this.openMultiplayerNickname(); },
+            onCoop:       () => { this.mainMenuUI = null; this.openCoopMenu(); },
+            onContinue:   () => { this.mainMenuUI = null; this.loadSavedGame(); },
+        });
+    }
+
+    loadSavedGame() {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) { this.showMessage('NO SAVE FOUND', 1000); this.state = 'menu'; return; }
+        try {
+            const data = JSON.parse(raw);
+            this.stageIndex  = data.stageIndex  ?? 0;
+            this.score       = data.score       ?? 0;
+            this.lives       = data.lives       ?? this.config.startingLives;
+            if (data.powerState) this.powerState = data.powerState;
+        } catch {
+            this.showMessage('SAVE DATA CORRUPT', 1000);
+            this.state = 'menu';
+            return;
+        }
+        this.startSoloGame();
     }
 
     renderMenu() {
