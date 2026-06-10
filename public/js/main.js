@@ -2477,7 +2477,7 @@ export class VanillaBombermanGame {
                 continue;
             }
             this.drawPlayerEntity(remotePlayer, time, true);
-            this.drawNameTag(remotePlayer.nickname, remotePlayer.x, remotePlayer.y - 25);
+            this.drawNameTag(remotePlayer.nickname, remotePlayer.lives, remotePlayer.x, remotePlayer.y - 25);
         }
     }
 
@@ -2524,10 +2524,15 @@ export class VanillaBombermanGame {
             return;
         }
         this.drawPlayerEntity(this.player, time, false);
+
+        const nickname = this.mode === 'multiplayer' ? this.multiplayer.getOwnNickname() : 'PLAYER';
+
+        this.drawNameTag(nickname, this.lives, this.player.x, this.player.y -25);
     }
 
-    drawNameTag(name, x, y) {
-        const label = String(name || 'PLAYER').slice(0, 10).toUpperCase();
+    drawNameTag(name, lives, x, y) {
+        const nickname = String(name || 'PLAYER').slice(0, 10).toUpperCase();
+        const label = `${nickname} ${lives}L`;
         const width = label.length * 7 + 10;
         this.addNode('name-tag', {
             left: x - width / 2,
