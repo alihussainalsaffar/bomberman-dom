@@ -1,4 +1,4 @@
-import {
+﻿import {
     GAME_CONTROLS_CONFIG,
     GAME_RUNTIME_CONFIG,
     PERFORMANCE_MONITOR_CONFIG
@@ -2147,10 +2147,10 @@ export class VanillaBombermanGame {
         return createMainMenuUI({
             surface:      this.surface,
             hasSave:      !!localStorage.getItem(SAVE_KEY),
-            onSolo:       () => { this.mainMenuUI = null; this.startSoloGame(); },
-            onMultiplayer:() => { this.mainMenuUI = null; this.openMultiplayerNickname(); },
-            onCoop:       () => { this.mainMenuUI = null; this.openCoopMenu(); },
-            onContinue:   () => { this.mainMenuUI = null; this.loadSavedGame(); },
+            onSolo:       () => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.startSoloGame(); },
+            onMultiplayer:() => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.openMultiplayerNickname(); },
+            onCoop:       () => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.openCoopMenu(); },
+            onContinue:   () => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.loadSavedGame(); },
         });
     }
 
