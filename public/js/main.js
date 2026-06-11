@@ -852,6 +852,12 @@ export class VanillaBombermanGame {
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.putBomb)) {
             this.placeBomb();
         }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.explodeBomb)) {
+            const toExplode = this.bombs.filter((b) => this.isOwnBomb(b));
+            for (const bomb of toExplode) {
+                this.explodeBomb(bomb);
+            }
+        }
 
         if (this.mode === 'multiplayer') {
             this.syncMultiplayerClock();
