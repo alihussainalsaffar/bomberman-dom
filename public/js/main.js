@@ -23,6 +23,8 @@ const STAGES = [
 ];
 const POWER_UP_TYPES = ['bomb', 'flame', 'speed'];
 const PLAYER_SUIT_COLORS = ['#4bd7ff', '#ff4f78', '#f3d536', '#66e56e'];
+const PLAYER_DEATH_ANIMATION_MS = 700;
+const PLAYER_DEATH_FRAME_MS = 100;
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -31,6 +33,7 @@ const IMAGE_SOURCES = {
     playerRight: '/game/sprites/player/walking_right.png',
     playerDown:  '/game/sprites/player/walking_down.png',
     playerUp:    '/game/sprites/player/walking_up.png',
+    playerDeath: '/game/sprites/player/killing.png',
     bomb: '/game/sprites/bomb/bomb.png',
     door: '/game/images/door.png',
     bombUp: '/game/images/power-up/bomb-up.png',
@@ -40,6 +43,7 @@ const IMAGE_SOURCES = {
 };
 const FRAME_DATA = {
     player: { width: 16, height: 16 },
+    playerDeath: { width: 16, height: 21 },
     bomb: { width: 17, height: 18 },
     enemy: { width: 16, height: 16 },
     softWall: { width: 16, height: 16 }
@@ -1276,6 +1280,9 @@ export class VanillaBombermanGame {
             direction: startCell.direction ?? 'down',
             moving: false,
             invincibleMs: 1200,
+            dead: false,
+            deathStartedAt: 0,
+            deathDurationMs: 0,
             spawnIndex: this.multiplayer.getOwnSpawnIndex(),
             suitColor: this.getLocalPlayerSuitColor()
         };
@@ -1359,6 +1366,9 @@ export class VanillaBombermanGame {
                 direction: startCell.direction ?? 'down',
                 moving: false,
                 lives: player.lives ?? this.config.startingLives,
+                dead: false,
+                deathStartedAt: 0,
+                deathDurationMs: 0,
                 out: false,
                 spawnIndex: player.spawnIndex ?? 0,
                 teamIndex: Number.isFinite(player.teamIndex) ? player.teamIndex : null,
@@ -1369,10 +1379,7 @@ export class VanillaBombermanGame {
     }
 
     updateRemotePlayer(message) {
-        if (message.out) {
-            this.remotePlayers.delete(message.id);
-            return;
-        }
+        const hadExisting = this.remotePlayers.has(message.id);
         const existing = this.remotePlayers.get(message.id) ?? {
             id: message.id,
             nickname: message.nickname,
@@ -1380,10 +1387,37 @@ export class VanillaBombermanGame {
             direction: 'down',
             moving: false,
             lives: this.config.startingLives,
+            dead: false,
+            deathStartedAt: 0,
+            deathDurationMs: 0,
             spawnIndex: this.getSpawnIndexForPlayerId(message.id),
             teamIndex: this.getTeamIndexForPlayerId(message.id),
             suitColor: this.getPlayerSuitColorForId(message.id)
         };
+        const now = performance.now();
+        const nextLives = Number.isFinite(message.lives) ? message.lives : existing.lives;
+        const becameDead = Boolean(message.dead) || message.out || (hadExisting && nextLives < existing.lives);
+        const deathStartedAt = becameDead
+            ? existing.dead ? existing.deathStartedAt : now
+            : 0;
+
+        if (message.out) {
+            this.remotePlayers.set(message.id, {
+                ...existing,
+                nickname: message.nickname ?? existing.nickname,
+                x: Number.isFinite(message.x) ? message.x : existing.x,
+                y: Number.isFinite(message.y) ? message.y : existing.y,
+                direction: message.direction ?? existing.direction,
+                moving: false,
+                lives: nextLives,
+                dead: true,
+                deathStartedAt,
+                deathDurationMs: PLAYER_DEATH_ANIMATION_MS,
+                out: true,
+                lastSeen: now
+            });
+            return;
+        }
         const spawnIndex = existing.spawnIndex ?? this.getSpawnIndexForPlayerId(message.id);
         this.remotePlayers.set(message.id, {
             ...existing,
@@ -1391,13 +1425,16 @@ export class VanillaBombermanGame {
             x: Number.isFinite(message.x) ? message.x : existing.x,
             y: Number.isFinite(message.y) ? message.y : existing.y,
             direction: message.direction ?? existing.direction,
-            moving: Boolean(message.moving),
-            lives: Number.isFinite(message.lives) ? message.lives : existing.lives,
+            moving: becameDead ? false : Boolean(message.moving),
+            lives: nextLives,
+            dead: becameDead,
+            deathStartedAt,
+            deathDurationMs: becameDead ? PLAYER_DEATH_ANIMATION_MS : 0,
             out: false,
             spawnIndex,
             teamIndex: existing.teamIndex ?? this.getTeamIndexForPlayerId(message.id),
             suitColor: existing.suitColor ?? this.getPlayerSuitColor(spawnIndex),
-            lastSeen: performance.now()
+            lastSeen: now
         });
     }
 
@@ -1419,6 +1456,7 @@ export class VanillaBombermanGame {
             direction: this.player.direction,
             moving: this.player.moving,
             lives: this.lives,
+            dead: Boolean(this.player.dead),
             out: this.lives <= 0 || this.state === 'spectating'
         });
     }
@@ -1881,27 +1919,48 @@ export class VanillaBombermanGame {
         if (!this.canPlayerLoseLife(message)) {
             return;
         }
+        const now = performance.now();
         this.lives = Math.max(0, this.lives - 1);
-        this.sendMultiplayerPlayerState(performance.now(), true);
+        this.startPlayerDeath(now);
+        this.sendMultiplayerPlayerState(now, true);
         if (this.lives > 0) {
             this.audio.playSound('died');
             this.showMessage(`${message} - ${this.lives} LEFT`, 1200);
             this.state = 'transition';
-            this.transitionUntil = performance.now() + 700;
+            this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
             this.transitionAction = () => this.startStage(true);
             return;
         }
         if (this.mode === 'multiplayer') {
-            this.sendMultiplayerPlayerState(performance.now(), true);
-            this.multiplayer.sendPlayerOut();
-            this.state = 'spectating';
-            this.input.clearPressed();
+            this.state = 'transition';
+            this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
+            this.transitionAction = () => {
+                this.sendMultiplayerPlayerState(performance.now(), true);
+                this.multiplayer.sendPlayerOut();
+                this.state = 'spectating';
+                this.input.clearPressed();
+            };
             return;
         }
         localStorage.removeItem(SAVE_KEY);
         this.audio.playSound('lose');
         setTimeout(() => this.audio.playMusic('gameOver'), 1200);
-        this.state = 'gameover';
+        this.state = 'transition';
+        this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
+        this.transitionAction = () => {
+            this.state = 'gameover';
+        };
+    }
+
+    startPlayerDeath(time) {
+        if (!this.player) {
+            return;
+        }
+        this.player.dead = true;
+        this.player.deathStartedAt = time;
+        this.player.deathDurationMs = PLAYER_DEATH_ANIMATION_MS;
+        this.player.moving = false;
+        this.player.invincibleMs = 0;
     }
 
     canPlayerLoseLife(message) {
@@ -2479,6 +2538,18 @@ export class VanillaBombermanGame {
             return;
         }
         for (const remotePlayer of this.remotePlayers.values()) {
+            if (!Number.isFinite(remotePlayer.x) || !Number.isFinite(remotePlayer.y)) {
+                continue;
+            }
+            if (remotePlayer.dead) {
+                const deathElapsed = time - (remotePlayer.deathStartedAt || time);
+                if (remotePlayer.out && deathElapsed >= (remotePlayer.deathDurationMs || PLAYER_DEATH_ANIMATION_MS)) {
+                    continue;
+                }
+                this.drawPlayerDeath(remotePlayer, time);
+                this.drawNameTag(remotePlayer.nickname, remotePlayer.lives, remotePlayer.x, remotePlayer.y - 25);
+                continue;
+            }
             if (remotePlayer.out) {
                 continue;
             }
@@ -2526,19 +2597,64 @@ export class VanillaBombermanGame {
     }
 
     drawPlayer(time) {
-        if (this.player.invincibleMs > 0 && Math.floor(time / 90) % 2 === 0) {
-            return;
-        }
-        this.drawPlayerEntity(this.player, time, false);
-
         const nickname = this.mode === 'multiplayer' ? this.multiplayer.getOwnNickname() : 'PLAYER';
 
-        this.drawNameTag(nickname, this.lives, this.player.x, this.player.y -25);
+        if (this.player.dead) {
+            this.drawPlayerDeath(this.player, time);
+            this.drawNameTag(nickname, this.lives, this.player.x, this.player.y - 25);
+            return;
+        }
+
+        const flickerHidden = this.player.invincibleMs > 0 && Math.floor(time / 90) % 2 === 0;
+        if (!flickerHidden) {
+            this.drawPlayerEntity(this.player, time, false);
+        }
+
+        this.drawNameTag(nickname, this.lives, this.player.x, this.player.y - 25);
+    }
+
+    drawPlayerDeath(player, time) {
+        const image = this.assets.playerDeath;
+        const frameData = FRAME_DATA.playerDeath;
+        const elapsed = Math.max(0, time - (player.deathStartedAt || time));
+        const frameCount = image?.complete && frameData
+            ? Math.max(1, Math.floor(image.naturalWidth / frameData.width))
+            : 1;
+        const frame = Math.min(frameCount - 1, Math.floor(elapsed / PLAYER_DEATH_FRAME_MS));
+        const width = 34;
+        const height = Math.round(width * frameData.height / frameData.width);
+
+        if (image?.complete && frameData) {
+            this.drawSpriteFrame(
+                image,
+                frameData,
+                frame,
+                player.x - width / 2,
+                player.y - height + 18,
+                width,
+                height,
+                'entity player death'
+            );
+            return;
+        }
+
+        const progress = Math.min(1, elapsed / (player.deathDurationMs || PLAYER_DEATH_ANIMATION_MS));
+        this.addNode('entity player death fallback', {
+            left: player.x - 17,
+            top: player.y - 17,
+            width: 34,
+            height: 34,
+            border: '3px solid #ffec4a',
+            borderRadius: '50%',
+            opacity: 1 - progress * 0.55,
+            transform: `rotate(${progress * 120}deg) scale(${1 + progress * 0.2})`
+        });
     }
 
     drawNameTag(name, lives, x, y) {
         const nickname = String(name || 'PLAYER').slice(0, 10).toUpperCase();
-        const label = `${nickname} ${lives}L`;
+        const livesCount = Number.isFinite(lives) ? lives : this.config.startingLives;
+        const label = `${nickname} ${livesCount}L`;
         const width = label.length * 7 + 10;
         this.addNode('name-tag', {
             left: x - width / 2,
