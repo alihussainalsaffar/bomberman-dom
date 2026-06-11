@@ -25,6 +25,8 @@ const POWER_UP_TYPES = ['bomb', 'flame', 'speed'];
 const PLAYER_SUIT_COLORS = ['#4bd7ff', '#ff4f78', '#f3d536', '#66e56e'];
 const PLAYER_DEATH_ANIMATION_MS = 700;
 const PLAYER_DEATH_FRAME_MS = 100;
+const REMOTE_PLAYER_SMOOTHING = 18;
+const REMOTE_PLAYER_SNAP_DISTANCE_TILES = 2;
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -795,6 +797,10 @@ export class VanillaBombermanGame {
             return;
         }
 
+        if (this.mode === 'multiplayer') {
+            this.updateRemotePlayerSmoothing(dt);
+        }
+
         if (this.state === 'spectating') {
             if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
                 this.pauseGame();
@@ -884,6 +890,7 @@ export class VanillaBombermanGame {
 
     updatePausedMultiplayerWorld(dt, time) {
         this.syncMultiplayerClock();
+        this.updateRemotePlayerSmoothing(dt);
         this.updateBombs(dt);
         this.updateExplosions(dt);
         this.updateEnemies(dt);
@@ -1362,6 +1369,8 @@ export class VanillaBombermanGame {
                 nickname: player.nickname,
                 x: start.x,
                 y: start.y,
+                targetX: start.x,
+                targetY: start.y,
                 radius: 13,
                 direction: startCell.direction ?? 'down',
                 moving: false,
@@ -1380,9 +1389,16 @@ export class VanillaBombermanGame {
 
     updateRemotePlayer(message) {
         const hadExisting = this.remotePlayers.has(message.id);
+        const fallbackSpawnIndex = this.getSpawnIndexForPlayerId(message.id);
+        const fallbackStartCell = this.getStartCellForIndex(fallbackSpawnIndex);
+        const fallbackStart = this.cellCenter(fallbackStartCell.col, fallbackStartCell.row);
         const existing = this.remotePlayers.get(message.id) ?? {
             id: message.id,
             nickname: message.nickname,
+            x: Number.isFinite(message.x) ? message.x : fallbackStart.x,
+            y: Number.isFinite(message.y) ? message.y : fallbackStart.y,
+            targetX: Number.isFinite(message.x) ? message.x : fallbackStart.x,
+            targetY: Number.isFinite(message.y) ? message.y : fallbackStart.y,
             radius: 13,
             direction: 'down',
             moving: false,
@@ -1390,12 +1406,16 @@ export class VanillaBombermanGame {
             dead: false,
             deathStartedAt: 0,
             deathDurationMs: 0,
-            spawnIndex: this.getSpawnIndexForPlayerId(message.id),
+            spawnIndex: fallbackSpawnIndex,
             teamIndex: this.getTeamIndexForPlayerId(message.id),
             suitColor: this.getPlayerSuitColorForId(message.id)
         };
         const now = performance.now();
         const nextLives = Number.isFinite(message.lives) ? message.lives : existing.lives;
+        const fallbackX = Number.isFinite(existing.targetX) ? existing.targetX : existing.x;
+        const fallbackY = Number.isFinite(existing.targetY) ? existing.targetY : existing.y;
+        const packetX = Number.isFinite(message.x) ? message.x : fallbackX;
+        const packetY = Number.isFinite(message.y) ? message.y : fallbackY;
         const becameDead = Boolean(message.dead) || message.out || (hadExisting && nextLives < existing.lives);
         const deathStartedAt = becameDead
             ? existing.dead ? existing.deathStartedAt : now
@@ -1405,8 +1425,10 @@ export class VanillaBombermanGame {
             this.remotePlayers.set(message.id, {
                 ...existing,
                 nickname: message.nickname ?? existing.nickname,
-                x: Number.isFinite(message.x) ? message.x : existing.x,
-                y: Number.isFinite(message.y) ? message.y : existing.y,
+                x: packetX,
+                y: packetY,
+                targetX: packetX,
+                targetY: packetY,
                 direction: message.direction ?? existing.direction,
                 moving: false,
                 lives: nextLives,
@@ -1419,11 +1441,15 @@ export class VanillaBombermanGame {
             return;
         }
         const spawnIndex = existing.spawnIndex ?? this.getSpawnIndexForPlayerId(message.id);
+        const renderX = !hadExisting || becameDead || existing.dead ? packetX : existing.x;
+        const renderY = !hadExisting || becameDead || existing.dead ? packetY : existing.y;
         this.remotePlayers.set(message.id, {
             ...existing,
             nickname: message.nickname ?? existing.nickname,
-            x: Number.isFinite(message.x) ? message.x : existing.x,
-            y: Number.isFinite(message.y) ? message.y : existing.y,
+            x: renderX,
+            y: renderY,
+            targetX: packetX,
+            targetY: packetY,
             direction: message.direction ?? existing.direction,
             moving: becameDead ? false : Boolean(message.moving),
             lives: nextLives,
@@ -1436,6 +1462,45 @@ export class VanillaBombermanGame {
             suitColor: existing.suitColor ?? this.getPlayerSuitColor(spawnIndex),
             lastSeen: now
         });
+    }
+
+    updateRemotePlayerSmoothing(dt) {
+        if (this.mode !== 'multiplayer') {
+            return;
+        }
+
+        const snapDistance = this.tileSize * REMOTE_PLAYER_SNAP_DISTANCE_TILES;
+        const alpha = 1 - Math.exp(-REMOTE_PLAYER_SMOOTHING * dt);
+
+        for (const player of this.remotePlayers.values()) {
+            if (player.dead || player.out) {
+                continue;
+            }
+            if (!Number.isFinite(player.targetX) || !Number.isFinite(player.targetY)) {
+                if (Number.isFinite(player.x) && Number.isFinite(player.y)) {
+                    player.targetX = player.x;
+                    player.targetY = player.y;
+                }
+                continue;
+            }
+            if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) {
+                player.x = player.targetX;
+                player.y = player.targetY;
+                continue;
+            }
+
+            const dx = player.targetX - player.x;
+            const dy = player.targetY - player.y;
+            const distanceToTarget = Math.hypot(dx, dy);
+            if (distanceToTarget < 0.1 || distanceToTarget > snapDistance) {
+                player.x = player.targetX;
+                player.y = player.targetY;
+                continue;
+            }
+
+            player.x += dx * alpha;
+            player.y += dy * alpha;
+        }
     }
 
     removeRemotePlayer(id) {
