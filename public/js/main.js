@@ -7,6 +7,7 @@ import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
 import { createMainMenuUI } from './ui/MainMenuUI.js';
 import { createSettingsUI } from './ui/SettingsUI.js';
+import { createPauseMenuUI } from './ui/PauseMenuUI.js';
 
 const SAVE_KEY = '_bombermanJS_vanilla_save';
 const DIRECTIONS = {
@@ -761,6 +762,7 @@ export class VanillaBombermanGame {
         this.mainMenuUI = null;
         this.settingsUI = null;
         this.settingsCallerState = 'menu';
+        this.pauseMenuUI = null;
     }
 
     async start() {
@@ -1206,6 +1208,25 @@ export class VanillaBombermanGame {
         this.startNewGame();
     }
 
+    restartStage() {
+        this.input.clearPressed();
+        if (this.mode === 'multiplayer') {
+            this.quitMultiplayerToMenu();
+            return;
+        }
+        this.startStage(false);
+    }
+
+    quitToMenu() {
+        this.input.clearPressed();
+        if (this.mode === 'multiplayer') {
+            this.quitMultiplayerToMenu();
+            return;
+        }
+        this.audio.playMusic('title');
+        this.state = 'menu';
+    }
+
     quitMultiplayerToMenu() {
         this.multiplayer.hide();
         this.multiplayer.disconnect();
@@ -1264,23 +1285,25 @@ export class VanillaBombermanGame {
 
     handlePauseInput() {
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+            this.pauseMenuUI?.destroy();
+            this.pauseMenuUI = null;
             this.resumeGame();
             return;
         }
-        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up) ||
-            this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
-            this.pauseSelection = this.pauseSelection === 0 ? 1 : 0;
+        if (!this.pauseMenuUI) return;
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up)) {
+            this.pauseMenuUI.navigate(-1);
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
+            this.pauseMenuUI.navigate(1);
         }
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
-            if (this.pauseSelection === 0) {
-                this.resumeGame();
-                return;
-            }
-            this.restartFromPause();
+            this.pauseMenuUI.activate();
         }
     }
 
     handlePausePointer(event) {
+        if (this.pauseMenuUI) return;
         const rect = this.surface.getBoundingClientRect();
         const scaleX = this.config.width / rect.width;
         const scaleY = this.config.height / rect.height;
@@ -2279,7 +2302,12 @@ export class VanillaBombermanGame {
             }
             this.renderGame(time);
             if (this.state === 'paused') {
-                this.drawPauseMenu();
+                if (!this.pauseMenuUI) {
+                    this.pauseMenuUI = this._createPauseMenu();
+                }
+            } else if (this.pauseMenuUI) {
+                this.pauseMenuUI.destroy();
+                this.pauseMenuUI = null;
             }
             if (this.state === 'gameover') {
                 this.drawOverlay('GAME OVER', 'Press Enter');
@@ -2337,6 +2365,21 @@ export class VanillaBombermanGame {
                 this.settingsUI = null;
                 this.state = this.settingsCallerState || 'menu';
             },
+        });
+    }
+
+    _createPauseMenu() {
+        return createPauseMenuUI({
+            surface:        this.surface,
+            onResume:       () => { this.pauseMenuUI?.destroy(); this.pauseMenuUI = null; this.resumeGame(); },
+            onRestartStage: () => { this.pauseMenuUI?.destroy(); this.pauseMenuUI = null; this.restartStage(); },
+            onSettings:     () => {
+                this.pauseMenuUI?.destroy();
+                this.pauseMenuUI = null;
+                this.settingsCallerState = 'paused';
+                this.state = 'settings';
+            },
+            onQuitToMenu:   () => { this.pauseMenuUI?.destroy(); this.pauseMenuUI = null; this.quitToMenu(); },
         });
     }
 
