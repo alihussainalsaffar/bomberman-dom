@@ -5,7 +5,7 @@ import { createStore } from '../framework/store.js';
 const MAIN_BUTTONS = [
     { id: 'journey',     label: 'NEW JOURNEY' },
     { id: 'continue',    label: 'CONTINUE' },
-    { id: 'settings',    label: 'SETTINGS',    disabled: true },
+    { id: 'settings',    label: 'SETTINGS' },
     { id: 'leaderboard', label: 'LEADERBOARD', disabled: true },
 ];
 
@@ -16,7 +16,7 @@ const MODE_BUTTONS = [
     { id: 'back',        label: '← BACK' },
 ];
 
-export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCoop, onContinue }) {
+export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCoop, onContinue, onSettings }) {
     const overlay = document.createElement('div');
     overlay.id = 'main-menu-overlay';
     surface.appendChild(overlay);
@@ -34,6 +34,7 @@ export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCo
         if (id === 'multiplayer') { onMultiplayer(); return; }
         if (id === 'coop')        { onCoop();        return; }
         if (id === 'continue')    { onContinue();    return; }
+        if (id === 'settings')    { onSettings?.();  return; }
     }
 
     function renderBtn(btn, index, selected) {

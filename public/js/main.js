@@ -6,6 +6,7 @@
 import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
 import { createMainMenuUI } from './ui/MainMenuUI.js';
+import { createSettingsUI } from './ui/SettingsUI.js';
 
 const SAVE_KEY = '_bombermanJS_vanilla_save';
 const DIRECTIONS = {
@@ -617,6 +618,27 @@ class AudioManager {
         this._musicKey = null;
         this._walkToggle = false;
         this._walkCooldown = 0;
+        this._musicVolume = 0.45;
+        this._sfxVolume = 0.7;
+        this._muted = false;
+    }
+
+    setMusicVolume(v) {
+        this._musicVolume = v;
+        if (this._music) {
+            this._music.volume = this._muted ? 0 : v;
+        }
+    }
+
+    setSfxVolume(v) {
+        this._sfxVolume = v;
+    }
+
+    setMuted(bool) {
+        this._muted = bool;
+        if (this._music) {
+            this._music.volume = bool ? 0 : this._musicVolume;
+        }
     }
 
     playMusic(key) {
@@ -626,7 +648,7 @@ class AudioManager {
         this._stopMusic();
         const audio = new Audio(AUDIO_SOURCES[key]);
         audio.loop = true;
-        audio.volume = 0.45;
+        audio.volume = this._muted ? 0 : this._musicVolume;
         this._music = audio;
         this._musicKey = key;
         audio.play().catch(() => {});
@@ -649,7 +671,7 @@ class AudioManager {
         const src = AUDIO_SOURCES[key];
         if (!src) return;
         const audio = new Audio(src);
-        audio.volume = 0.7;
+        audio.volume = this._muted ? 0 : this._sfxVolume;
         audio.play().catch(() => {});
     }
 
@@ -737,6 +759,8 @@ export class VanillaBombermanGame {
         this.multiplayer = new MultiplayerClient(this);
         this.audio = new AudioManager();
         this.mainMenuUI = null;
+        this.settingsUI = null;
+        this.settingsCallerState = 'menu';
     }
 
     async start() {
@@ -785,6 +809,10 @@ export class VanillaBombermanGame {
 
         if (this.state === 'menu') {
             this.handleMenuInput();
+            return;
+        }
+
+        if (this.state === 'settings') {
             return;
         }
 
@@ -2227,6 +2255,16 @@ export class VanillaBombermanGame {
                 this.mainMenuUI.destroy();
                 this.mainMenuUI = null;
             }
+            if (this.state === 'settings') {
+                if (!this.settingsUI) {
+                    this.settingsUI = this._createSettingsUI();
+                }
+                return;
+            }
+            if (this.settingsUI) {
+                this.settingsUI.destroy();
+                this.settingsUI = null;
+            }
             if (this.state === 'coop') {
                 this.renderCoopMenu();
                 return;
@@ -2281,6 +2319,24 @@ export class VanillaBombermanGame {
             onMultiplayer:() => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.openMultiplayerNickname(); },
             onCoop:       () => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.openCoopMenu(); },
             onContinue:   () => { this.mainMenuUI?.destroy(); this.mainMenuUI = null; this.loadSavedGame(); },
+            onSettings:   () => {
+                this.mainMenuUI?.destroy();
+                this.mainMenuUI = null;
+                this.settingsCallerState = 'menu';
+                this.state = 'settings';
+            },
+        });
+    }
+
+    _createSettingsUI() {
+        return createSettingsUI({
+            surface: this.surface,
+            audio:   this.audio,
+            onBack:  () => {
+                this.settingsUI?.destroy();
+                this.settingsUI = null;
+                this.state = this.settingsCallerState || 'menu';
+            },
         });
     }
 
