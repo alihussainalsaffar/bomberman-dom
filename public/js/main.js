@@ -8,6 +8,7 @@ import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
 import { createMainMenuUI } from './ui/MainMenuUI.js';
 import { createSettingsUI } from './ui/SettingsUI.js';
 import { createPauseMenuUI } from './ui/PauseMenuUI.js';
+import { createGameOverUI } from './ui/GameOverUI.js';
 
 const SAVE_KEY = '_bombermanJS_vanilla_save';
 const DIRECTIONS = {
@@ -763,6 +764,7 @@ export class VanillaBombermanGame {
         this.settingsUI = null;
         this.settingsCallerState = 'menu';
         this.pauseMenuUI = null;
+        this.gameOverUI = null;
     }
 
     async start() {
@@ -849,7 +851,11 @@ export class VanillaBombermanGame {
             return;
         }
 
-        if (this.state === 'gameover' || this.state === 'complete') {
+        if (this.state === 'gameover') {
+            return;
+        }
+
+        if (this.state === 'complete') {
             if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
                 this.audio.playMusic('title');
                 this.state = 'menu';
@@ -2311,7 +2317,12 @@ export class VanillaBombermanGame {
                 this.pauseMenuUI = null;
             }
             if (this.state === 'gameover') {
-                this.drawOverlay('GAME OVER', 'Press Enter');
+                if (!this.gameOverUI) {
+                    this.gameOverUI = this._createGameOverUI();
+                }
+            } else if (this.gameOverUI) {
+                this.gameOverUI.destroy();
+                this.gameOverUI = null;
             }
             if (this.state === 'spectating') {
                 this.drawOverlay('YOU ARE OUT', 'WATCHING PLAYERS');
@@ -2381,6 +2392,20 @@ export class VanillaBombermanGame {
                 this.state = 'settings';
             },
             onQuitToMenu:   () => { this.pauseMenuUI?.destroy(); this.pauseMenuUI = null; this.quitToMenu(); },
+        });
+    }
+
+    _createGameOverUI() {
+        return createGameOverUI({
+            surface:    this.surface,
+            score:      this.score,
+            onRestart:  () => { this.gameOverUI?.destroy(); this.gameOverUI = null; this.startNewGame(); },
+            onMainMenu: () => {
+                this.gameOverUI?.destroy();
+                this.gameOverUI = null;
+                this.audio.playMusic('title');
+                this.state = 'menu';
+            },
         });
     }
 

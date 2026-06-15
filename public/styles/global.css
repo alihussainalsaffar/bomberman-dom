@@ -724,3 +724,99 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   margin: 18px 0 0;
   letter-spacing: 1px;
 }
+
+/* ── Game Over Overlay (Member 4 – Task 4) ─────────────────────────── */
+#game-over-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+
+/* Reset .game-surface div { position: absolute } for all inner divs */
+#game-over-overlay div {
+  position: static;
+}
+
+#game-over-overlay .go-dimmer {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-over-overlay .go-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #0a0a0a;
+  border: 3px solid #bdbd16;
+  padding: 36px 48px 30px;
+  min-width: 300px;
+  gap: 0;
+}
+
+#game-over-overlay .go-title {
+  font-family: 'BitBold', sans-serif;
+  font-size: 32px;
+  color: #bdbd16;
+  letter-spacing: 6px;
+  margin: 0 0 16px;
+}
+
+#game-over-overlay .go-score {
+  font-family: 'BitBold', sans-serif;
+  font-size: 16px;
+  color: #ffffff;
+  letter-spacing: 2px;
+  margin: 0 0 28px;
+}
+
+#game-over-overlay .go-buttons {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+#game-over-overlay .go-btn {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #444444;
+  background: #111111;
+  color: #dddddd;
+  font-family: 'BitBold', sans-serif;
+  font-size: 15px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: border-color 0.08s, background 0.08s, color 0.08s;
+}
+
+#game-over-overlay .go-btn:hover {
+  border-color: #aaaaaa;
+  background: #1e1e1e;
+}
+
+#game-over-overlay .go-restart:hover {
+  border-color: #bdbd16;
+  background: #bdbd16;
+  color: #000000;
+}
+
+#game-over-overlay .go-hint {
+  color: #444444;
+  font-size: 10px;
+  margin: 16px 0 0;
+  letter-spacing: 1px;
+}
