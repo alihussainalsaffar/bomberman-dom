@@ -2110,7 +2110,7 @@ export class VanillaBombermanGame {
         const [powerUp] = this.powerUps.splice(pickupIndex, 1);
         this.applyPowerUp(powerUp.type);
         this.sendMultiplayerPowerUpPickup(powerUp);
-        this.score += 250;
+        this.score += 200;
     }
 
     maybeDropPowerUp(cell) {
