@@ -1,7 +1,8 @@
-﻿import {
-    GAME_CONTROLS_CONFIG,
-    GAME_RUNTIME_CONFIG,
-    PERFORMANCE_MONITOR_CONFIG
+import {
+  GAME_CONTROLS_CONFIG,
+  GAME_RUNTIME_CONFIG,
+  PERFORMANCE_MONITOR_CONFIG,
+  POWER_UP_REGISTRY
 } from './config/GameRuntimeConfig.js';
 import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
@@ -9,7 +10,6 @@ import { createMainMenuUI } from './ui/MainMenuUI.js';
 import { createSettingsUI } from './ui/SettingsUI.js';
 import { createPauseMenuUI } from './ui/PauseMenuUI.js';
 import { createGameOverUI } from './ui/GameOverUI.js';
-
 const SAVE_KEY = '_bombermanJS_vanilla_save';
 const DIRECTIONS = {
     up: { x: 0, y: -1 },
@@ -17,6 +17,7 @@ const DIRECTIONS = {
     left: { x: -1, y: 0 },
     right: { x: 1, y: 0 }
 };
+const POWER_BAR_HEIGHT = 40;
 const STAGES = [
     { enemies: 4 },
     { enemies: 5 },
@@ -24,7 +25,6 @@ const STAGES = [
     { enemies: 7 },
     { enemies: 8 }
 ];
-const POWER_UP_TYPES = ['bomb', 'flame', 'speed'];
 const PLAYER_SUIT_COLORS = ['#4bd7ff', '#ff4f78', '#f3d536', '#66e56e'];
 const PLAYER_DEATH_ANIMATION_MS = 700;
 const PLAYER_DEATH_FRAME_MS = 100;
@@ -173,7 +173,6 @@ class MultiplayerClient {
             h(
                 'div',
                 { className: 'multiplayer-row' },
-                h('h2', {}, 'WAITING ROOM'),
                 h('strong', { 'data-role': 'counter' }, `${this.players.length} / ${this.maxPlayers}`)
             ),
             h('p', { 'data-role': 'lobby-status' }, this.lobbyStatusMessage || this.statusMessage),
@@ -1220,6 +1219,7 @@ export class VanillaBombermanGame {
             this.quitMultiplayerToMenu();
             return;
         }
+      this.powerState = this._getDefaultPowerState();
         this.startStage(false);
     }
 
@@ -2120,24 +2120,21 @@ export class VanillaBombermanGame {
         if (this.powerUps.some((powerUp) => powerUp.col === cell.col && powerUp.row === cell.row)) {
             return null;
         }
-        const type = POWER_UP_TYPES[Math.floor(Math.random() * POWER_UP_TYPES.length)];
+        const types = Object.keys(POWER_UP_REGISTRY);
+        const type = types[Math.floor(Math.random() * types.length)];
         const powerUp = { col: cell.col, row: cell.row, type };
         this.powerUps.push(powerUp);
         return powerUp;
     }
 
     applyPowerUp(type) {
-        this.audio.playSound('powerUp');
-        if (type === 'bomb') {
-            this.powerState.maxBombs++;
-        }
-        if (type === 'flame') {
-            this.powerState.flameLength++;
-        }
-        if (type === 'speed') {
-            this.powerState.speed += 20;
-            this.player.speed = this.powerState.speed;
-        }
+      this.audio.playSound('powerUp');
+      const powerUp = POWER_UP_REGISTRY[type];
+      if (!powerUp) {
+        console.warn(`Unknown power-up type: ${type}`);
+        return;
+      }
+      powerUp.apply(this.powerState, this.player);
     }
 
     checkDoor() {
@@ -2551,6 +2548,31 @@ export class VanillaBombermanGame {
         }
     }
 
+    draw_power() {
+    const speedLevel = Math.floor((this.powerState.speed - this.config.playerSpeed) / 20) + 1;
+
+    this.addNode('game-power', {
+        left: 0,
+        top: 0,
+        width: this.config.width,
+        height: POWER_BAR_HEIGHT,
+        backgroundColor: '#f10f0f'
+    });
+
+        this.addText(`BOMBS ${this.powerState.maxBombs}X`, 13, POWER_BAR_HEIGHT / 2, {
+            x: 40,
+            align: 'left'
+        });
+        this.addText(`FLAMES ${this.powerState.flameLength}X`, 13, POWER_BAR_HEIGHT / 2, {
+            x: 140,
+            align: 'left'
+        });
+        this.addText(`SPEED ${speedLevel}X`, 13, POWER_BAR_HEIGHT / 2, {
+            x: 240,
+            align: 'left'
+        });
+    }
+
     drawHud() {
         this.addNode('game-hud', {
             left: 0,
@@ -2559,6 +2581,7 @@ export class VanillaBombermanGame {
             height: this.config.boardOffsetY,
             backgroundColor: '#000000'
         });
+        const speedLevel = Math.floor((this.powerState.speed - this.config.playerSpeed) / 20) + 1;
         if (this.mode === 'multiplayer') {
             this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 14, 34, { x: 26, align: 'left' });
             this.addText(`ME ${this.getHudNickname()}`, 14, 34, { x: 150, align: 'left' });
@@ -2566,17 +2589,29 @@ export class VanillaBombermanGame {
             this.addText(`SCORE ${this.score}`, 14, 34, { x: 500, align: 'left' });
             this.addText(`STAGE ${this.stageIndex + 1}`, 14, 34, { x: 660, align: 'left' });
             this.addText(`PLAYERS ${this.multiplayer.getPlayerCount()}/${this.multiplayer.getMaxPlayers()}`, 14, 34, { x: 800, align: 'left' });
+            this.drawPowerUpBox(speedLevel);
             return;
         }
         this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 16, 34, { x: 26, align: 'left' });
         this.addText(`SCORE ${this.score}`, 16, 34, { x: 240, align: 'left' });
         this.addText(`LIVES ${this.lives}`, 16, 34, { x: 500, align: 'left' });
         this.addText(`STAGE ${this.stageIndex + 1}`, 16, 34, { x: 720, align: 'left' });
+        this.drawPowerUpBox(speedLevel);
     }
 
     getHudNickname() {
         const nickname = this.multiplayer.getOwnNickname() || 'PLAYER';
         return nickname.length > 10 ? `${nickname.slice(0, 10)}` : nickname;
+    }
+
+    drawPowerUpBox(speedLevel) {
+        const bar = document.getElementById('powerup-bar');
+        if (!bar) return;
+        const next = `BOMBS ${this.powerState.maxBombs}x|FLAMES ${this.powerState.flameLength}x|SPEED ${speedLevel}x`;
+        if (bar.dataset.last === next) return;
+        bar.dataset.last = next;
+        bar.innerHTML = next.split('|').map(s => `<span>${s}</span>`).join('');
+        bar.classList.add('active');
     }
 
     shouldDrawLocalPlayer() {

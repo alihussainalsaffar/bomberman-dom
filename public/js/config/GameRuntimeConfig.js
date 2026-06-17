@@ -46,3 +46,25 @@ export const GAME_CONTROLS_CONFIG = {
     continueGame: 'KeyC',
     menuSelect: 'Enter'
 };
+
+export const POWER_UP_REGISTRY = {
+  bomb: {
+    image: '/game/images/power-up/bomb-up.png',
+    apply: (powerState) => {
+      powerState.maxBombs++;
+    }
+  },
+  flame: {
+    image: '/game/images/power-up/fire-up.png',
+    apply: (powerState) => {
+      powerState.flameLength++;
+    }
+  },
+  speed: {
+    image: '/game/images/power-up/speed-up.png',
+    apply: (powerState, player) => {
+      powerState.speed += 20;
+      player.speed = powerState.speed;
+    }
+  }
+};

@@ -96,6 +96,7 @@ function AppShell({ state, route, router: routerInstance }) {
       className: 'app-shell',
       'data-ready': state.ready ? 'true' : 'false'
     },
+    h('div', { id: 'powerup-bar' }),
     h('div', { id: 'bomberman-container' }),
     h(
       'div',

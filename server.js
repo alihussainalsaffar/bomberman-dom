@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-
+import { POWER_UP_REGISTRY } from './public/js/config/GameRuntimeConfig.js';
 const startPort = Number(process.env.PORT) || 3000;
 const root = process.cwd();
 const publicRoot = join(root, 'public');
@@ -759,7 +759,7 @@ function cleanPowerUp(powerUp) {
   const col = Math.trunc(Number(powerUp?.col));
   const row = Math.trunc(Number(powerUp?.row));
   const type = String(powerUp?.type || '');
-  if (!Number.isFinite(col) || !Number.isFinite(row) || !['bomb', 'flame', 'speed'].includes(type)) {
+  if (!Number.isFinite(col) || !Number.isFinite(row) || !(type in POWER_UP_REGISTRY)){
     return null;
   }
   return { col, row, type };

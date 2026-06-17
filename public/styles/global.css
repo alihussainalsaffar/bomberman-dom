@@ -54,6 +54,28 @@ button {
   transition: 500ms;
 }
 
+#powerup-bar {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: 40px;
+  width: 1034px;
+  max-width: calc(100vw - 32px);
+  height: 32px;
+  margin: 0 auto 6px;
+  background: #000000;
+  border: 2px solid #bdbd16;
+  border-radius: 4px;
+  box-sizing: border-box;
+  font-family: 'BitBold', sans-serif;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+#powerup-bar.active {
+  display: flex;
+}
+
 #bomberman-container {
   position: relative;
   width: 1024px;
