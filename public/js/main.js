@@ -1007,11 +1007,12 @@ export class VanillaBombermanGame {
 
     startStage(keepMap) {
         this.timeLeft = this.config.stageTimeSeconds;
-        if (!keepMap || !this.mapLayout) {
+        const shouldCreateMap = !keepMap || !this.mapLayout;
+        if (shouldCreateMap) {
             this.mapLayout = this.createMapLayout();
+            this.invalidateStaticLayer();
+            this.invalidateMapDynamicLayer();
         }
-        this.invalidateStaticLayer();
-        this.invalidateMapDynamicLayer();
         this.resetAttempt(keepMap);
         this.state = 'playing';
         if (this.mode === 'multiplayer') {
