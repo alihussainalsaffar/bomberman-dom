@@ -14,7 +14,12 @@ dialog {
   position: fixed;
   top: 50%;
   left: 50%;
+  right: auto;
+  bottom: auto;
   z-index: 50;
+  margin: 0;
+  width: fit-content;
+  height: fit-content;
   transform: translate(-50%, -50%);
   background-color: #bdbd16;
   padding: 25px;
