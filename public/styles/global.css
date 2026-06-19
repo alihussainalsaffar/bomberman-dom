@@ -110,6 +110,7 @@ button {
 }
 
 .game-static-layer,
+.game-map-dynamic-layer,
 .game-dynamic-layer {
   inset: 0;
   width: 100%;
@@ -120,8 +121,12 @@ button {
   z-index: 0;
 }
 
-.game-dynamic-layer {
+.game-map-dynamic-layer {
   z-index: 1;
+}
+
+.game-dynamic-layer {
+  z-index: 2;
 }
 
 .game-surface div,
