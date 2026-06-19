@@ -109,6 +109,21 @@ button {
   height: 100%;
 }
 
+.game-static-layer,
+.game-dynamic-layer {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.game-static-layer {
+  z-index: 0;
+}
+
+.game-dynamic-layer {
+  z-index: 1;
+}
+
 .game-surface div,
 .game-surface img {
   position: absolute;

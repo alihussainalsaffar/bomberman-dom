@@ -706,6 +706,13 @@ export class VanillaBombermanGame {
         this.container.appendChild(this.surface);
         this.renderNodes = [];
         this.committedRenderNodes = [];
+        this.emptyStaticLayerNode = h('div', {
+            className: 'game-static-layer',
+            'aria-hidden': 'true'
+        });
+        this.staticLayerNode = this.emptyStaticLayerNode;
+        this.staticLayerDirty = true;
+        this.renderUsesStaticLayer = false;
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
         this.onSurfacePointer = (event) => this.handleSurfacePointer(event);
@@ -718,7 +725,10 @@ export class VanillaBombermanGame {
                     className: 'game-render-layer',
                     onPointerdown: this.onSurfacePointer
                 },
-                this.committedRenderNodes
+                [
+                    this.renderUsesStaticLayer ? this.staticLayerNode : this.emptyStaticLayerNode,
+                    h('div', { className: 'game-dynamic-layer' }, this.committedRenderNodes)
+                ]
             )
         });
         this.state = 'loading';
@@ -993,6 +1003,7 @@ export class VanillaBombermanGame {
         if (!keepMap || !this.mapLayout) {
             this.mapLayout = this.createMapLayout();
         }
+        this.invalidateStaticLayer();
         this.resetAttempt(keepMap);
         this.state = 'playing';
         if (this.mode === 'multiplayer') {
@@ -2336,9 +2347,10 @@ export class VanillaBombermanGame {
         }
     }
 
-    beginRender(backgroundColor) {
+    beginRender(backgroundColor, options = {}) {
         this.surface.dataset.state = this.state;
         this.surface.style.backgroundColor = backgroundColor;
+        this.renderUsesStaticLayer = Boolean(options.useStaticLayer);
         this.renderNodes = [];
     }
 
@@ -2516,13 +2528,9 @@ export class VanillaBombermanGame {
     }
 
     renderGame(time) {
-        this.beginRender('#1f8b00');
+        this.beginRender('#1f8b00', { useStaticLayer: true });
+        this.ensureStaticLayer();
         this.drawHud();
-        for (let row = 0; row < this.config.rows; row++) {
-            for (let col = 0; col < this.config.columns; col++) {
-                this.drawCellBase(col, row);
-            }
-        }
         this.drawHiddenItems();
         for (const key of this.softWalls) {
             const cell = this.parseCellKey(key);
@@ -2546,6 +2554,33 @@ export class VanillaBombermanGame {
         if (this.message && performance.now() < this.messageUntil) {
             this.drawCenteredText(this.message, 18, this.config.boardOffsetY + 24);
         }
+    }
+
+    invalidateStaticLayer() {
+        this.staticLayerDirty = true;
+    }
+
+    ensureStaticLayer() {
+        if (!this.staticLayerDirty) {
+            return;
+        }
+
+        const dynamicNodes = this.renderNodes;
+        const staticNodes = [];
+        this.renderNodes = staticNodes;
+
+        for (let row = 0; row < this.config.rows; row++) {
+            for (let col = 0; col < this.config.columns; col++) {
+                this.drawCellBase(col, row);
+            }
+        }
+
+        this.renderNodes = dynamicNodes;
+        this.staticLayerNode = h('div', {
+            className: 'game-static-layer',
+            'aria-hidden': 'true'
+        }, staticNodes);
+        this.staticLayerDirty = false;
     }
 
     draw_power() {
