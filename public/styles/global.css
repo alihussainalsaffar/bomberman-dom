@@ -147,6 +147,33 @@ button {
   height: 100%;
 }
 
+.sprite.softWall.destroyed {
+  animation: soft-wall-destroy 360ms ease-out forwards;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: opacity, transform, filter;
+}
+
+@keyframes soft-wall-destroy {
+  0% {
+    opacity: 1;
+    filter: brightness(1);
+    transform: scale(1);
+  }
+
+  55% {
+    opacity: 0.8;
+    filter: brightness(1.55);
+    transform: scale(1.08);
+  }
+
+  100% {
+    opacity: 0;
+    filter: brightness(1.9);
+    transform: scale(0.55);
+  }
+}
+
 .entity {
   pointer-events: none;
 }
