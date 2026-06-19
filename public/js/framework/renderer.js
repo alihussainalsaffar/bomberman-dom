@@ -122,6 +122,10 @@ function updateAttributes(element, newProps, oldProps, eventTools) {
 }
 
 function patch(parent, newNode, oldNode, index, eventTools) {
+  if (newNode === oldNode) {
+    return;
+  }
+
   const existing = parent.childNodes[index];
 
   if (!oldNode) {
