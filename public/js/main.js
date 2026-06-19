@@ -710,8 +710,14 @@ export class VanillaBombermanGame {
             className: 'game-static-layer',
             'aria-hidden': 'true'
         });
+        this.emptyMapDynamicLayerNode = h('div', {
+            className: 'game-map-dynamic-layer',
+            'aria-hidden': 'true'
+        });
         this.staticLayerNode = this.emptyStaticLayerNode;
+        this.mapDynamicLayerNode = this.emptyMapDynamicLayerNode;
         this.staticLayerDirty = true;
+        this.mapDynamicLayerDirty = true;
         this.renderUsesStaticLayer = false;
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
@@ -727,6 +733,7 @@ export class VanillaBombermanGame {
                 },
                 [
                     this.renderUsesStaticLayer ? this.staticLayerNode : this.emptyStaticLayerNode,
+                    this.renderUsesStaticLayer ? this.mapDynamicLayerNode : this.emptyMapDynamicLayerNode,
                     h('div', { className: 'game-dynamic-layer' }, this.committedRenderNodes)
                 ]
             )
@@ -1004,6 +1011,7 @@ export class VanillaBombermanGame {
             this.mapLayout = this.createMapLayout();
         }
         this.invalidateStaticLayer();
+        this.invalidateMapDynamicLayer();
         this.resetAttempt(keepMap);
         this.state = 'playing';
         if (this.mode === 'multiplayer') {
@@ -1261,6 +1269,7 @@ export class VanillaBombermanGame {
         this.enemies = [];
         this.powerUps = [];
         this.mapLayout = null;
+        this.invalidateMapDynamicLayer();
         this.message = '';
         this.input.clearPressed();
     }
@@ -1368,6 +1377,7 @@ export class VanillaBombermanGame {
             this.bombs = [];
             this.explosions = [];
             this.enemies = this.createEnemies();
+            this.invalidateMapDynamicLayer();
         }
         this.sendMultiplayerPlayerState(performance.now(), true);
     }
@@ -1623,52 +1633,67 @@ export class VanillaBombermanGame {
         if (this.mode !== 'multiplayer' || message.stageIndex !== this.stageIndex) {
             return;
         }
+        let mapChanged = false;
 
         for (const key of message.destroyedWalls ?? []) {
             if (!this.isValidCellKey(key)) {
                 continue;
             }
-            this.softWalls.delete(key);
+            if (!this.softWalls.delete(key)) {
+                continue;
+            }
+            mapChanged = true;
             const cell = this.parseCellKey(key);
             if (cell.col === this.door.col && cell.row === this.door.row) {
-                this.door.visible = true;
+                if (!this.door.visible) {
+                    this.door.visible = true;
+                    mapChanged = true;
+                }
             }
         }
 
-        if (message.doorVisible) {
+        if (message.doorVisible && !this.door.visible) {
             this.door.visible = true;
+            mapChanged = true;
         }
 
         for (const powerUp of message.powerUps ?? []) {
-            this.addSyncedPowerUp(powerUp);
+            mapChanged = this.addSyncedPowerUp(powerUp) || mapChanged;
         }
 
         for (const powerUp of message.removedPowerUps ?? []) {
-            this.removeSyncedPowerUp(powerUp);
+            mapChanged = this.removeSyncedPowerUp(powerUp) || mapChanged;
+        }
+
+        if (mapChanged) {
+            this.invalidateMapDynamicLayer();
         }
     }
 
     addSyncedPowerUp(powerUp) {
         if (!POWER_UP_TYPES.includes(powerUp.type)) {
-            return;
+            return false;
         }
         if (this.softWalls.has(this.cellKey(powerUp.col, powerUp.row))) {
-            return;
+            return false;
         }
         if (this.powerUps.some((item) => item.col === powerUp.col && item.row === powerUp.row)) {
-            return;
+            return false;
         }
         this.powerUps.push({
             col: powerUp.col,
             row: powerUp.row,
             type: powerUp.type
         });
+        return true;
     }
 
     removeSyncedPowerUp(powerUp) {
+        const previousLength = this.powerUps.length;
         this.powerUps = this.powerUps.filter((item) => (
             item.col !== powerUp.col || item.row !== powerUp.row
         ));
+        return this.powerUps.length !== previousLength;
     }
 
     createMapLayout() {
@@ -1984,6 +2009,9 @@ export class VanillaBombermanGame {
                 }
             }
         }
+        if (destroyedWalls.length > 0) {
+            this.invalidateMapDynamicLayer();
+        }
         if (ownsBomb) {
             this.sendMultiplayerMapUpdate(destroyedWalls, doorVisible, droppedPowerUps);
         }
@@ -2119,6 +2147,7 @@ export class VanillaBombermanGame {
             return;
         }
         const [powerUp] = this.powerUps.splice(pickupIndex, 1);
+        this.invalidateMapDynamicLayer();
         this.applyPowerUp(powerUp.type);
         this.sendMultiplayerPowerUpPickup(powerUp);
         this.score += 200;
@@ -2530,12 +2559,8 @@ export class VanillaBombermanGame {
     renderGame(time) {
         this.beginRender('#1f8b00', { useStaticLayer: true });
         this.ensureStaticLayer();
+        this.ensureMapDynamicLayer();
         this.drawHud();
-        this.drawHiddenItems();
-        for (const key of this.softWalls) {
-            const cell = this.parseCellKey(key);
-            this.drawSprite('softWall', cell.col, cell.row, time);
-        }
         for (const bomb of this.bombs) {
             this.drawSprite('bomb', bomb.col, bomb.row, time);
         }
@@ -2560,6 +2585,10 @@ export class VanillaBombermanGame {
         this.staticLayerDirty = true;
     }
 
+    invalidateMapDynamicLayer() {
+        this.mapDynamicLayerDirty = true;
+    }
+
     ensureStaticLayer() {
         if (!this.staticLayerDirty) {
             return;
@@ -2581,6 +2610,26 @@ export class VanillaBombermanGame {
             'aria-hidden': 'true'
         }, staticNodes);
         this.staticLayerDirty = false;
+    }
+
+    ensureMapDynamicLayer() {
+        if (!this.mapDynamicLayerDirty) {
+            return;
+        }
+
+        const frameNodes = this.renderNodes;
+        const mapNodes = [];
+        this.renderNodes = mapNodes;
+
+        this.drawSoftWalls();
+        this.drawHiddenItems();
+
+        this.renderNodes = frameNodes;
+        this.mapDynamicLayerNode = h('div', {
+            className: 'game-map-dynamic-layer',
+            'aria-hidden': 'true'
+        }, mapNodes);
+        this.mapDynamicLayerDirty = false;
     }
 
     draw_power() {
@@ -2704,6 +2753,13 @@ export class VanillaBombermanGame {
     drawCellBase(col, row) {
         const x = this.config.boardOffsetX + col * this.tileSize;
         const y = this.config.boardOffsetY + row * this.tileSize;
+        this.addNode('tile floor', {
+            left: x,
+            top: y,
+            width: this.tileSize,
+            height: this.tileSize,
+            backgroundColor: (col + row) % 2 === 0 ? '#1f8b00' : '#1d8400'
+        });
         if (this.isHardWall(col, row)) {
             const wall = this.assets.hardWall;
             if (wall?.complete) {
@@ -2718,6 +2774,13 @@ export class VanillaBombermanGame {
                     backgroundColor: '#b9b9b9'
                 });
             }
+        }
+    }
+
+    drawSoftWalls() {
+        for (const key of this.softWalls) {
+            const cell = this.parseCellKey(key);
+            this.drawSprite('softWall', cell.col, cell.row, 0);
         }
     }
 
