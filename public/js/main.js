@@ -30,6 +30,7 @@ const PLAYER_DEATH_ANIMATION_MS = 700;
 const PLAYER_DEATH_FRAME_MS = 100;
 const REMOTE_PLAYER_SMOOTHING = 18;
 const REMOTE_PLAYER_SNAP_DISTANCE_TILES = 2;
+const SOFT_WALL_DESTROY_ANIMATION_MS = 360;
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -721,6 +722,9 @@ export class VanillaBombermanGame {
         this.renderUsesStaticLayer = false;
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
+        this.softWallStore = createStore({ destroyedWalls: {} });
+        this.softWallDestroyTimers = new Map();
+        this.softWallStore.subscribe(() => this.invalidateMapDynamicLayer());
         this.onSurfacePointer = (event) => this.handleSurfacePointer(event);
         this.renderApp = createApp({
             root: this.surface,
@@ -1009,6 +1013,7 @@ export class VanillaBombermanGame {
         this.timeLeft = this.config.stageTimeSeconds;
         const shouldCreateMap = !keepMap || !this.mapLayout;
         if (shouldCreateMap) {
+            this.clearSoftWallDestructionState();
             this.mapLayout = this.createMapLayout();
             this.invalidateStaticLayer();
             this.invalidateMapDynamicLayer();
@@ -1270,6 +1275,7 @@ export class VanillaBombermanGame {
         this.enemies = [];
         this.powerUps = [];
         this.mapLayout = null;
+        this.clearSoftWallDestructionState();
         this.invalidateMapDynamicLayer();
         this.message = '';
         this.input.clearPressed();
@@ -1635,30 +1641,35 @@ export class VanillaBombermanGame {
             return;
         }
         let mapChanged = false;
+        const destroyedKeys = new Set((message.destroyedWalls ?? []).filter((key) => this.isValidCellKey(key)));
+        const powerUpsByKey = new Map((message.powerUps ?? []).map((powerUp) => [
+            this.cellKey(powerUp.col, powerUp.row),
+            powerUp
+        ]));
 
-        for (const key of message.destroyedWalls ?? []) {
-            if (!this.isValidCellKey(key)) {
+        for (const key of destroyedKeys) {
+            if (!this.softWalls.has(key) || this.isSoftWallDestroying(key)) {
                 continue;
             }
-            if (!this.softWalls.delete(key)) {
-                continue;
-            }
-            mapChanged = true;
             const cell = this.parseCellKey(key);
-            if (cell.col === this.door.col && cell.row === this.door.row) {
-                if (!this.door.visible) {
-                    this.door.visible = true;
-                    mapChanged = true;
-                }
-            }
+            const destroysDoor = cell.col === this.door.col && cell.row === this.door.row && message.doorVisible;
+            const record = this.markSoftWallDestroyed(cell, {
+                doorVisible: destroysDoor,
+                powerUp: powerUpsByKey.get(key) ?? null
+            });
+            mapChanged = Boolean(record) || mapChanged;
         }
 
-        if (message.doorVisible && !this.door.visible) {
+        const doorKey = this.door ? this.cellKey(this.door.col, this.door.row) : '';
+        if (message.doorVisible && !destroyedKeys.has(doorKey) && !this.door.visible) {
             this.door.visible = true;
             mapChanged = true;
         }
 
         for (const powerUp of message.powerUps ?? []) {
+            if (destroyedKeys.has(this.cellKey(powerUp.col, powerUp.row))) {
+                continue;
+            }
             mapChanged = this.addSyncedPowerUp(powerUp) || mapChanged;
         }
 
@@ -1695,6 +1706,80 @@ export class VanillaBombermanGame {
             item.col !== powerUp.col || item.row !== powerUp.row
         ));
         return this.powerUps.length !== previousLength;
+    }
+
+    getDestroyedSoftWalls() {
+        return this.softWallStore.getState().destroyedWalls ?? {};
+    }
+
+    isSoftWallDestroying(key) {
+        return Boolean(this.getDestroyedSoftWalls()[key]);
+    }
+
+    markSoftWallDestroyed(cell, options = {}) {
+        const key = this.cellKey(cell.col, cell.row);
+        if (!this.softWalls.has(key) || this.isSoftWallDestroying(key)) {
+            return null;
+        }
+
+        const destroyedWalls = this.getDestroyedSoftWalls();
+        const record = {
+            col: cell.col,
+            row: cell.row,
+            destroyed: true,
+            doorVisible: Boolean(options.doorVisible),
+            powerUp: options.powerUp ?? null
+        };
+
+        this.softWallStore.update({
+            destroyedWalls: {
+                ...destroyedWalls,
+                [key]: record
+            }
+        });
+
+        const timer = setTimeout(() => {
+            this.finishSoftWallDestruction(key);
+        }, SOFT_WALL_DESTROY_ANIMATION_MS);
+        this.softWallDestroyTimers.set(key, timer);
+
+        return record;
+    }
+
+    finishSoftWallDestruction(key) {
+        const destroyedWalls = this.getDestroyedSoftWalls();
+        const record = destroyedWalls[key];
+        if (!record) {
+            return;
+        }
+
+        this.softWallDestroyTimers.delete(key);
+        this.softWalls.delete(key);
+
+        if (record.doorVisible) {
+            this.door.visible = true;
+        }
+
+        if (record.powerUp && !this.powerUps.some((powerUp) => (
+            powerUp.col === record.powerUp.col && powerUp.row === record.powerUp.row
+        ))) {
+            this.powerUps.push({ ...record.powerUp });
+        }
+
+        const nextDestroyedWalls = { ...destroyedWalls };
+        delete nextDestroyedWalls[key];
+        this.softWallStore.update({ destroyedWalls: nextDestroyedWalls });
+    }
+
+    clearSoftWallDestructionState() {
+        for (const timer of this.softWallDestroyTimers.values()) {
+            clearTimeout(timer);
+        }
+        this.softWallDestroyTimers.clear();
+
+        if (Object.keys(this.getDestroyedSoftWalls()).length > 0) {
+            this.softWallStore.update({ destroyedWalls: {} });
+        }
     }
 
     createMapLayout() {
@@ -1997,21 +2082,26 @@ export class VanillaBombermanGame {
         const ownsBomb = this.isOwnBomb(bomb);
         for (const cell of cells) {
             const key = this.cellKey(cell.col, cell.row);
-            if (this.softWalls.delete(key)) {
+            if (!this.softWalls.has(key) || this.isSoftWallDestroying(key)) {
+                continue;
+            }
+
+            const destroysDoor = cell.col === this.door.col && cell.row === this.door.row;
+            const powerUp = !destroysDoor && ownsBomb ? this.maybeDropPowerUp(cell) : null;
+            const destroyedWall = this.markSoftWallDestroyed(cell, {
+                doorVisible: destroysDoor,
+                powerUp
+            });
+
+            if (destroyedWall) {
                 destroyedWalls.push(key);
-                if (cell.col === this.door.col && cell.row === this.door.row) {
-                    this.door.visible = true;
+                if (destroysDoor) {
                     doorVisible = true;
-                } else if (ownsBomb) {
-                    const powerUp = this.maybeDropPowerUp(cell);
-                    if (powerUp) {
-                        droppedPowerUps.push(powerUp);
-                    }
+                }
+                if (powerUp) {
+                    droppedPowerUps.push(powerUp);
                 }
             }
-        }
-        if (destroyedWalls.length > 0) {
-            this.invalidateMapDynamicLayer();
         }
         if (ownsBomb) {
             this.sendMultiplayerMapUpdate(destroyedWalls, doorVisible, droppedPowerUps);
@@ -2163,9 +2253,7 @@ export class VanillaBombermanGame {
         }
         const types = Object.keys(POWER_UP_REGISTRY);
         const type = types[Math.floor(Math.random() * types.length)];
-        const powerUp = { col: cell.col, row: cell.row, type };
-        this.powerUps.push(powerUp);
-        return powerUp;
+        return { col: cell.col, row: cell.row, type };
     }
 
     applyPowerUp(type) {
@@ -2779,9 +2867,17 @@ export class VanillaBombermanGame {
     }
 
     drawSoftWalls() {
+        const destroyedWalls = this.getDestroyedSoftWalls();
         for (const key of this.softWalls) {
             const cell = this.parseCellKey(key);
-            this.drawSprite('softWall', cell.col, cell.row, 0);
+            const destroyed = destroyedWalls[key]?.destroyed;
+            this.drawSprite(
+                'softWall',
+                cell.col,
+                cell.row,
+                0,
+                `sprite softWall${destroyed ? ' destroyed' : ''}`
+            );
         }
     }
 
@@ -2807,7 +2903,7 @@ export class VanillaBombermanGame {
         return this.assets.bombUp;
     }
 
-    drawSprite(type, col, row, time) {
+    drawSprite(type, col, row, time, className = `sprite ${type}`) {
         const image = this.assets[type];
         const frameData = FRAME_DATA[type];
         const x = this.config.boardOffsetX + col * this.tileSize + 4;
@@ -2817,10 +2913,10 @@ export class VanillaBombermanGame {
             const frame = type === 'bomb'
                 ? Math.floor(time / 150) % frameCount
                 : 0;
-            this.drawSpriteFrame(image, frameData, frame, x, y, 32, 32, `sprite ${type}`);
+            this.drawSpriteFrame(image, frameData, frame, x, y, 32, 32, className);
             return;
         }
-        this.addNode(`sprite ${type} fallback`, {
+        this.addNode(`${className} fallback`, {
             left: x,
             top: y,
             width: 32,
