@@ -2762,15 +2762,15 @@ export class VanillaBombermanGame {
     }
 
     draw_power() {
-    const speedLevel = Math.floor((this.powerState.speed - this.config.playerSpeed) / 20) + 1;
+        const speedLevel = this.getSpeedLevel();
 
-    this.addNode('game-power', {
-        left: 0,
-        top: 0,
-        width: this.config.width,
-        height: POWER_BAR_HEIGHT,
-        backgroundColor: '#f10f0f'
-    });
+        this.addNode('game-power', {
+            left: 0,
+            top: 0,
+            width: this.config.width,
+            height: POWER_BAR_HEIGHT,
+            backgroundColor: '#f10f0f'
+        });
 
         this.addText(`BOMBS ${this.powerState.maxBombs}X`, 13, POWER_BAR_HEIGHT / 2, {
             x: 40,
@@ -2794,7 +2794,7 @@ export class VanillaBombermanGame {
             height: this.config.boardOffsetY,
             backgroundColor: '#000000'
         });
-        const speedLevel = Math.floor((this.powerState.speed - this.config.playerSpeed) / 20) + 1;
+        const speedLevel = this.getSpeedLevel();
         if (this.mode === 'multiplayer') {
             this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 14, 34, { x: 26, align: 'left' });
             this.addText(`ME ${this.getHudNickname()}`, 14, 34, { x: 150, align: 'left' });
@@ -2825,6 +2825,11 @@ export class VanillaBombermanGame {
         bar.dataset.last = next;
         bar.innerHTML = next.split('|').map(s => `<span>${s}</span>`).join('');
         bar.classList.add('active');
+    }
+
+    getSpeedLevel() {
+        const speedIncrement = this.config.speedIncrement || 1;
+        return Math.floor((this.powerState.speed - this.config.playerSpeed) / speedIncrement) + 1;
     }
 
     shouldDrawLocalPlayer() {
