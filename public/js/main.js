@@ -311,6 +311,7 @@ class MultiplayerClient {
         this.root.dataset.state = this.screen;
         delete this.game.container.dataset.multiplayer;
         this.render();
+        this.game.requestViewportFit();
     }
 
     connect(nickname) {
@@ -587,6 +588,7 @@ class MultiplayerClient {
         this.game.container.dataset.multiplayer = screen;
         this.root.hidden = false;
         this.render();
+        this.game.requestViewportFit();
     }
 
     setStatus(message) {
@@ -773,6 +775,8 @@ export class VanillaBombermanGame {
         this.lastTime = 0;
         this.accumulator = 0;
         this.scheduledActions = [];
+        this.viewportFitRaf = 0;
+        this.onViewportResize = () => this.requestViewportFit();
         this.timeLeft = config.stageTimeSeconds;
         this.player = null;
         this.powerUps = [];
@@ -785,12 +789,16 @@ export class VanillaBombermanGame {
         this.settingsCallerState = 'menu';
         this.pauseMenuUI = null;
         this.gameOverUI = null;
+        window.addEventListener('resize', this.onViewportResize);
+        window.addEventListener('orientationchange', this.onViewportResize);
+        this.requestViewportFit();
     }
 
     async start() {
         this.assets = await loadImages(IMAGE_SOURCES);
         this.state = 'menu';
         this.audio.playMusic('title');
+        this.requestViewportFit();
         requestAnimationFrame((time) => this.loop(time));
     }
 
@@ -1814,6 +1822,37 @@ export class VanillaBombermanGame {
         }
     }
 
+    requestViewportFit() {
+        if (this.viewportFitRaf) {
+            return;
+        }
+
+        this.viewportFitRaf = requestAnimationFrame(() => {
+            this.viewportFitRaf = 0;
+            this.fitSurfaceToViewport();
+        });
+    }
+
+    fitSurfaceToViewport() {
+        const baseWidth = this.surface.offsetWidth || this.config.width;
+        const baseHeight = this.surface.offsetHeight || this.config.height;
+        const powerBar = document.getElementById('powerup-bar');
+        const controls = document.getElementById('game-controls');
+        const isMultiplayerPlaying = this.container.dataset.multiplayer === 'playing';
+        const chatWidth = isMultiplayerPlaying && !this.multiplayer.root.hidden
+            ? this.multiplayer.root.offsetWidth
+            : 0;
+        const chatGap = chatWidth > 0 ? 16 : 0;
+        const reservedHeight = (powerBar?.offsetHeight ?? 0) + (controls?.offsetHeight ?? 0) + 16;
+        const availableWidth = Math.max(1, window.innerWidth - chatWidth - chatGap - 16);
+        const availableHeight = Math.max(1, window.innerHeight - reservedHeight);
+        const scale = Math.min(1, availableWidth / baseWidth, availableHeight / baseHeight);
+
+        this.container.style.setProperty('--game-scale', String(scale));
+        this.container.style.setProperty('--game-fit-width', `${Math.ceil(baseWidth * scale)}px`);
+        this.container.style.setProperty('--game-fit-height', `${Math.ceil(baseHeight * scale)}px`);
+    }
+
     createMapLayout() {
         const free = this.getFreeCells().filter((cell) => !this.isSafeStartCell(cell.col, cell.row));
         shuffle(free, this.getStageRandom('walls'));
@@ -2822,9 +2861,13 @@ export class VanillaBombermanGame {
         if (!bar) return;
         const next = `BOMBS ${this.powerState.maxBombs}x|FLAMES ${this.powerState.flameLength}x|SPEED ${speedLevel}x`;
         if (bar.dataset.last === next) return;
+        const wasActive = bar.classList.contains('active');
         bar.dataset.last = next;
         bar.innerHTML = next.split('|').map(s => `<span>${s}</span>`).join('');
         bar.classList.add('active');
+        if (!wasActive) {
+            this.requestViewportFit();
+        }
     }
 
     shouldDrawLocalPlayer() {
