@@ -11,7 +11,7 @@ export function createGameOverUI({ surface, score, onRestart, onMainMenu }) {
     overlay.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') onRestart();
     });
-    setTimeout(() => overlay.focus(), 0);
+    requestAnimationFrame(() => overlay.focus());
 
     const store = createStore({ score });
 
