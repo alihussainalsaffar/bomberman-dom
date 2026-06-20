@@ -28,6 +28,8 @@ const STAGES = [
 const PLAYER_SUIT_COLORS = ['#4bd7ff', '#ff4f78', '#f3d536', '#66e56e'];
 const PLAYER_DEATH_ANIMATION_MS = 700;
 const PLAYER_DEATH_FRAME_MS = 100;
+const PLAYER_WALK_FRAME_MS = 150;
+const PLAYER_IDLE_FRAME = 1;
 const REMOTE_PLAYER_SMOOTHING = 18;
 const REMOTE_PLAYER_SNAP_DISTANCE_TILES = 2;
 const SOFT_WALL_DESTROY_ANIMATION_MS = 360;
@@ -3044,8 +3046,12 @@ export class VanillaBombermanGame {
         const dir = player.direction ?? 'down';
         const imageKey = `player${dir.charAt(0).toUpperCase()}${dir.slice(1)}`;
         const image = this.assets[imageKey];
-        const frame = player.moving ? Math.floor(time / 150) % 3 : 1;
         if (image?.complete) {
+            const frameCount = this.getSpriteFrameCount(image, FRAME_DATA.player);
+            const idleFrame = Math.min(PLAYER_IDLE_FRAME, frameCount - 1);
+            const frame = player.moving
+                ? Math.floor(time / PLAYER_WALK_FRAME_MS) % frameCount
+                : idleFrame;
             const size = isRemote ? 32 : 34;
             const wrapper = this.addNode(`entity player${isRemote ? ' remote' : ''}`, {
                 left: player.x - size / 2,
@@ -3248,6 +3254,13 @@ export class VanillaBombermanGame {
         }, null, [
             this.createSpriteFrameNode(image, frameData, frame, width, height)
         ]);
+    }
+
+    getSpriteFrameCount(image, frameData) {
+        if (!image?.complete || !frameData?.width) {
+            return 1;
+        }
+        return Math.max(1, Math.floor(image.naturalWidth / frameData.width));
     }
 
     createSpriteFrameNode(image, frameData, frame, width, height) {
