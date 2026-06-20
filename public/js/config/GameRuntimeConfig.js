@@ -12,6 +12,7 @@ export const GAME_RUNTIME_CONFIG = {
     startingLives: 3,
     stageTimeSeconds: 200,
     playerSpeed: 150,
+    speedIncrement: 20,
     enemyBaseSpeed: 44,
     bombFuseMs: 2000,
     explosionMs: 480,
@@ -63,7 +64,7 @@ export const POWER_UP_REGISTRY = {
   speed: {
     image: '/game/images/power-up/speed-up.png',
     apply: (powerState, player) => {
-      powerState.speed += 20;
+      powerState.speed += GAME_RUNTIME_CONFIG.speedIncrement;
       player.speed = powerState.speed;
     }
   }
