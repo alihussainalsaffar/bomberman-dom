@@ -723,7 +723,6 @@ export class VanillaBombermanGame {
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
         this.softWallStore = createStore({ destroyedWalls: {} });
-        this.softWallDestroyTimers = new Map();
         this.softWallStore.subscribe(() => this.invalidateMapDynamicLayer());
         this.onSurfacePointer = (event) => this.handleSurfacePointer(event);
         this.renderApp = createApp({
@@ -773,6 +772,7 @@ export class VanillaBombermanGame {
         this.stageAdvancePending = false;
         this.lastTime = 0;
         this.accumulator = 0;
+        this.scheduledActions = [];
         this.timeLeft = config.stageTimeSeconds;
         this.player = null;
         this.powerUps = [];
@@ -823,6 +823,9 @@ export class VanillaBombermanGame {
     }
 
     update(dt, time) {
+        this.runScheduledActions(time);
+        this.processSoftWallDestructions(time);
+
         if (this.state === 'paused') {
             this.handlePauseInput();
             if (this.state === 'paused' && this.mode === 'multiplayer') {
@@ -1028,11 +1031,11 @@ export class VanillaBombermanGame {
         this.input.clearPressed();
         this.audio.stopMusic();
         this.audio.playSound('levelStart');
-        setTimeout(() => {
+        this.scheduleRafAction(2500, () => {
             if (this.state === 'playing' || this.state === 'transition') {
                 this.audio.playMusic('stageTheme');
             }
-        }, 2500);
+        });
     }
 
     isMatchActive() {
@@ -1722,11 +1725,14 @@ export class VanillaBombermanGame {
             return null;
         }
 
+        const now = performance.now();
         const destroyedWalls = this.getDestroyedSoftWalls();
         const record = {
             col: cell.col,
             row: cell.row,
             destroyed: true,
+            destroyedAt: now,
+            finishAt: now + SOFT_WALL_DESTROY_ANIMATION_MS,
             doorVisible: Boolean(options.doorVisible),
             powerUp: options.powerUp ?? null
         };
@@ -1738,12 +1744,16 @@ export class VanillaBombermanGame {
             }
         });
 
-        const timer = setTimeout(() => {
-            this.finishSoftWallDestruction(key);
-        }, SOFT_WALL_DESTROY_ANIMATION_MS);
-        this.softWallDestroyTimers.set(key, timer);
-
         return record;
+    }
+
+    processSoftWallDestructions(time) {
+        const destroyedWalls = this.getDestroyedSoftWalls();
+        for (const [key, record] of Object.entries(destroyedWalls)) {
+            if (time >= record.finishAt) {
+                this.finishSoftWallDestruction(key);
+            }
+        }
     }
 
     finishSoftWallDestruction(key) {
@@ -1753,7 +1763,6 @@ export class VanillaBombermanGame {
             return;
         }
 
-        this.softWallDestroyTimers.delete(key);
         this.softWalls.delete(key);
 
         if (record.doorVisible) {
@@ -1772,13 +1781,36 @@ export class VanillaBombermanGame {
     }
 
     clearSoftWallDestructionState() {
-        for (const timer of this.softWallDestroyTimers.values()) {
-            clearTimeout(timer);
-        }
-        this.softWallDestroyTimers.clear();
-
         if (Object.keys(this.getDestroyedSoftWalls()).length > 0) {
             this.softWallStore.update({ destroyedWalls: {} });
+        }
+    }
+
+    scheduleRafAction(delayMs, action) {
+        this.scheduledActions.push({
+            runAt: performance.now() + delayMs,
+            action
+        });
+    }
+
+    runScheduledActions(time) {
+        if (this.scheduledActions.length === 0) {
+            return;
+        }
+
+        const pending = [];
+        const ready = [];
+        for (const item of this.scheduledActions) {
+            if (time >= item.runAt) {
+                ready.push(item);
+            } else {
+                pending.push(item);
+            }
+        }
+        this.scheduledActions = pending;
+
+        for (const item of ready) {
+            item.action();
         }
     }
 
@@ -2131,11 +2163,11 @@ export class VanillaBombermanGame {
             if (this.enemies.length < prevCount) {
                 if (this.enemies.length === 0) {
                     this.audio.playSound('lastEnemy');
-                    setTimeout(() => {
+                    this.scheduleRafAction(800, () => {
                         if (this.state === 'playing' || this.state === 'transition') {
                             this.audio.playMusic('findDoor');
                         }
-                    }, 800);
+                    });
                 }
             }
         }
@@ -2196,7 +2228,11 @@ export class VanillaBombermanGame {
         }
         localStorage.removeItem(SAVE_KEY);
         this.audio.playSound('lose');
-        setTimeout(() => this.audio.playMusic('gameOver'), 1200);
+        this.scheduleRafAction(1200, () => {
+            if (this.state === 'transition' || this.state === 'gameover') {
+                this.audio.playMusic('gameOver');
+            }
+        });
         this.state = 'transition';
         this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
         this.transitionAction = () => {
@@ -2292,7 +2328,11 @@ export class VanillaBombermanGame {
             localStorage.removeItem(SAVE_KEY);
             this.audio.stopMusic();
             this.audio.playSound('levelComplete');
-            setTimeout(() => this.audio.playMusic('bonusTheme'), 2000);
+            this.scheduleRafAction(2000, () => {
+                if (this.state === 'complete') {
+                    this.audio.playMusic('bonusTheme');
+                }
+            });
             this.state = 'complete';
             return;
         }
