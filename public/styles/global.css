@@ -11,15 +11,28 @@
   font-size: 16px;
 }
 
+html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   display: grid;
+  margin: 0;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background-color: #1f8b00;
 }
 
 #app,
 .app-shell {
-  min-height: 100vh;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 main {
@@ -78,24 +91,29 @@ button {
 
 #bomberman-container {
   position: relative;
-  width: 1024px;
-  height: 580px;
+  width: var(--game-fit-width, 1034px);
+  height: var(--game-fit-height, 590px);
 }
 
 #bomberman-container[data-multiplayer='playing'] {
   display: grid;
-  grid-template-columns: minmax(0, 1024px) 320px;
+  grid-template-columns: var(--game-fit-width, 1034px) 320px;
   gap: 16px;
-  width: min(1370px, calc(100vw - 32px));
-  height: auto;
+  width: min(
+    calc(var(--game-fit-width, 1034px) + 336px),
+    calc(100vw - 16px)
+  );
+  height: var(--game-fit-height, 590px);
   align-items: start;
 }
 
 #bomberman-container[data-multiplayer='playing'] .game-surface {
-  width: 100%;
-  max-width: 1024px;
-  height: auto;
-  justify-self: end;
+  justify-self: start;
+}
+
+#bomberman-container > .game-surface {
+  transform: scale(var(--game-scale, 1));
+  transform-origin: left top;
 }
 
 .game-surface * {
