@@ -285,6 +285,24 @@ button {
   pointer-events: none;
 }
 
+.explosion.horizontal {
+  width: 32px;
+  height: 16px;
+  background-color: rgba(255, 210, 65, 0.86);
+}
+
+.explosion.vertical {
+  width: 16px;
+  height: 32px;
+  background-color: rgba(255, 210, 65, 0.86);
+}
+
+.explosion.core {
+  width: 12px;
+  height: 12px;
+  background-color: rgba(255, 80, 30, 0.9);
+}
+
 #multiplayer-ui {
   position: absolute;
   inset: 0;
