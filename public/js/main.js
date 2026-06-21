@@ -2,7 +2,8 @@ import {
   GAME_CONTROLS_CONFIG,
   GAME_RUNTIME_CONFIG,
   PERFORMANCE_MONITOR_CONFIG,
-  POWER_UP_REGISTRY
+  POWER_UP_REGISTRY,
+  POWER_UP_TYPES
 } from './config/GameRuntimeConfig.js';
 import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
@@ -35,6 +36,10 @@ const REMOTE_PLAYER_SNAP_DISTANCE_TILES = 2;
 const SOFT_WALL_DESTROY_ANIMATION_MS = 360;
 const BOMB_FUSE_WARNING_RATIO = 0.55;
 const BOMB_FUSE_CRITICAL_RATIO = 0.25;
+function getPowerUpAssetKey(type) {
+    return `powerUp_${type}`;
+}
+
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -46,9 +51,10 @@ const IMAGE_SOURCES = {
     playerDeath: '/game/sprites/player/killing.png',
     bomb: '/game/sprites/bomb/bomb.png',
     door: '/game/images/door.png',
-    bombUp: '/game/images/power-up/bomb-up.png',
-    fireUp: '/game/images/power-up/fire-up.png',
-    speedUp: '/game/images/power-up/speed-up.png',
+    ...Object.fromEntries(Object.values(POWER_UP_REGISTRY).map((powerUp) => [
+        getPowerUpAssetKey(powerUp.type),
+        powerUp.image
+    ])),
     enemy: '/game/sprites/enemies/ballom.png'
 };
 const FRAME_DATA = {
@@ -2389,8 +2395,7 @@ export class VanillaBombermanGame {
         if (this.powerUps.some((powerUp) => powerUp.col === cell.col && powerUp.row === cell.row)) {
             return null;
         }
-        const types = Object.keys(POWER_UP_REGISTRY);
-        const type = types[Math.floor(Math.random() * types.length)];
+        const type = POWER_UP_TYPES[Math.floor(Math.random() * POWER_UP_TYPES.length)];
         return { col: cell.col, row: cell.row, type };
     }
 
@@ -2401,7 +2406,7 @@ export class VanillaBombermanGame {
             return false;
         }
         this.audio.playSound('powerUp');
-        powerUp.apply(this.powerState, this.player);
+        powerUp.apply(this);
         this.score += 200;
         return true;
     }
@@ -3046,13 +3051,8 @@ export class VanillaBombermanGame {
     }
 
     getPowerUpImage(type) {
-        if (type === 'flame') {
-            return this.assets.fireUp;
-        }
-        if (type === 'speed') {
-            return this.assets.speedUp;
-        }
-        return this.assets.bombUp;
+        const powerUp = POWER_UP_REGISTRY[type];
+        return powerUp ? this.assets[getPowerUpAssetKey(powerUp.type)] : null;
     }
 
     drawBomb(bomb) {

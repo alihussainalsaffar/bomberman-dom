@@ -50,22 +50,32 @@ export const GAME_CONTROLS_CONFIG = {
 
 export const POWER_UP_REGISTRY = {
   bomb: {
+    type: 'bomb',
+    label: 'Bomb Up',
     image: '/game/images/power-up/bomb-up.png',
-    apply: (powerState) => {
-      powerState.maxBombs++;
+    apply: (game) => {
+      game.powerState.maxBombs++;
     }
   },
   flame: {
+    type: 'flame',
+    label: 'Fire Up',
     image: '/game/images/power-up/fire-up.png',
-    apply: (powerState) => {
-      powerState.flameLength++;
+    apply: (game) => {
+      game.powerState.flameLength++;
     }
   },
   speed: {
+    type: 'speed',
+    label: 'Speed Up',
     image: '/game/images/power-up/speed-up.png',
-    apply: (powerState, player) => {
-      powerState.speed += GAME_RUNTIME_CONFIG.speedIncrement;
-      player.speed = powerState.speed;
+    apply: (game) => {
+      game.powerState.speed += game.config.speedIncrement ?? GAME_RUNTIME_CONFIG.speedIncrement;
+      if (game.player) {
+        game.player.speed = game.powerState.speed;
+      }
     }
   }
 };
+
+export const POWER_UP_TYPES = Object.keys(POWER_UP_REGISTRY);
