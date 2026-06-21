@@ -2380,7 +2380,6 @@ export class VanillaBombermanGame {
         this.invalidateMapDynamicLayer();
         this.applyPowerUp(powerUp.type);
         this.sendMultiplayerPowerUpPickup(powerUp);
-        this.score += 200;
     }
 
     maybeDropPowerUp(cell) {
@@ -2396,13 +2395,15 @@ export class VanillaBombermanGame {
     }
 
     applyPowerUp(type) {
-      this.audio.playSound('powerUp');
-      const powerUp = POWER_UP_REGISTRY[type];
-      if (!powerUp) {
-        console.warn(`Unknown power-up type: ${type}`);
-        return;
-      }
-      powerUp.apply(this.powerState, this.player);
+        const powerUp = POWER_UP_REGISTRY[type];
+        if (!powerUp) {
+            console.warn(`Unknown power-up type: ${type}`);
+            return false;
+        }
+        this.audio.playSound('powerUp');
+        powerUp.apply(this.powerState, this.player);
+        this.score += 200;
+        return true;
     }
 
     checkDoor() {
