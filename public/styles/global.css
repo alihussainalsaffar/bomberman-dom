@@ -147,6 +147,34 @@ button {
   height: 100%;
 }
 
+.sprite.bomb {
+  animation: bomb-fuse-pulse 900ms ease-in-out infinite;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: filter, transform;
+}
+
+.sprite.bomb.fuse-warning {
+  animation-duration: 520ms;
+}
+
+.sprite.bomb.fuse-critical {
+  animation-duration: 260ms;
+}
+
+@keyframes bomb-fuse-pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+
+  50% {
+    filter: brightness(1.35);
+    transform: scale(1.12);
+  }
+}
+
 .sprite.softWall.destroyed {
   animation: soft-wall-destroy 360ms ease-out forwards;
   pointer-events: none;

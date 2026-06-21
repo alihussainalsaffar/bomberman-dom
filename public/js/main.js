@@ -33,6 +33,8 @@ const PLAYER_IDLE_FRAME = 1;
 const REMOTE_PLAYER_SMOOTHING = 18;
 const REMOTE_PLAYER_SNAP_DISTANCE_TILES = 2;
 const SOFT_WALL_DESTROY_ANIMATION_MS = 360;
+const BOMB_FUSE_WARNING_RATIO = 0.55;
+const BOMB_FUSE_CRITICAL_RATIO = 0.25;
 const IMAGE_SOURCES = {
     title: '/game/images/menu-title.png',
     hardWall: '/game/map/hard-wall.png',
@@ -725,6 +727,7 @@ export class VanillaBombermanGame {
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
         this.softWallStore = createStore({ destroyedWalls: {} });
+        this.bombStore = createStore({ fuseClasses: {} });
         this.softWallStore.subscribe(() => this.invalidateMapDynamicLayer());
         this.onSurfacePointer = (event) => this.handleSurfacePointer(event);
         this.renderApp = createApp({
@@ -1276,6 +1279,7 @@ export class VanillaBombermanGame {
         this.matchRestartAt = 0;
         this.stageAdvancePending = false;
         this.bombs = [];
+        this.clearBombFuseState();
         this.explosions = [];
         this.enemies = [];
         this.powerUps = [];
@@ -1387,6 +1391,7 @@ export class VanillaBombermanGame {
             this.door = { ...this.mapLayout.door, visible: false };
             this.powerUps = [];
             this.bombs = [];
+            this.clearBombFuseState();
             this.explosions = [];
             this.enemies = this.createEnemies();
             this.invalidateMapDynamicLayer();
@@ -1788,6 +1793,59 @@ export class VanillaBombermanGame {
         }
     }
 
+    getBombFuseClasses() {
+        return this.bombStore.getState().fuseClasses ?? {};
+    }
+
+    getBombKey(bomb) {
+        return bomb.id ?? `${bomb.ownerId || 'solo'}:${bomb.col}:${bomb.row}`;
+    }
+
+    getBombFuseClass(bomb) {
+        const fuseRatio = this.config.bombFuseMs > 0
+            ? Math.max(0, bomb.fuseMs) / this.config.bombFuseMs
+            : 0;
+        if (fuseRatio <= BOMB_FUSE_CRITICAL_RATIO) {
+            return 'fuse-critical';
+        }
+        if (fuseRatio <= BOMB_FUSE_WARNING_RATIO) {
+            return 'fuse-warning';
+        }
+        return 'fuse-fresh';
+    }
+
+    syncBombFuseClasses() {
+        const currentClasses = this.getBombFuseClasses();
+        const nextClasses = {};
+        let changed = false;
+
+        for (const bomb of this.bombs) {
+            const key = this.getBombKey(bomb);
+            const fuseClass = this.getBombFuseClass(bomb);
+            nextClasses[key] = fuseClass;
+            if (currentClasses[key] !== fuseClass) {
+                changed = true;
+            }
+        }
+
+        for (const key of Object.keys(currentClasses)) {
+            if (!(key in nextClasses)) {
+                changed = true;
+                break;
+            }
+        }
+
+        if (changed) {
+            this.bombStore.update({ fuseClasses: nextClasses });
+        }
+    }
+
+    clearBombFuseState() {
+        if (Object.keys(this.getBombFuseClasses()).length > 0) {
+            this.bombStore.update({ fuseClasses: {} });
+        }
+    }
+
     scheduleRafAction(delayMs, action) {
         this.scheduledActions.push({
             runAt: performance.now() + delayMs,
@@ -2028,6 +2086,7 @@ export class VanillaBombermanGame {
         for (const bomb of exploding) {
             this.explodeBomb(bomb);
         }
+        this.syncBombFuseClasses();
     }
 
     updateExplosions(dt) {
@@ -2064,6 +2123,7 @@ export class VanillaBombermanGame {
             ownerId: '',
             ignorePlayer: true
         });
+        this.syncBombFuseClasses();
         this.audio.playSound('putBomb');
     }
 
@@ -2100,6 +2160,7 @@ export class VanillaBombermanGame {
             fuseMs: Math.max(0, (message.fuseMs ?? this.config.bombFuseMs) - elapsed),
             ignorePlayer: message.ownerId === this.multiplayer.playerId
         });
+        this.syncBombFuseClasses();
     }
 
     explodeBomb(bomb) {
@@ -2178,6 +2239,7 @@ export class VanillaBombermanGame {
                 other.fuseMs = 0;
             }
         }
+        this.syncBombFuseClasses();
         if (cells.some((cell) => this.entityTouchesCell(this.player, cell)) &&
             this.canPlayerLoseLife('YOU DIED')) {
             this.killPlayer('YOU DIED');
@@ -2693,7 +2755,7 @@ export class VanillaBombermanGame {
         this.ensureMapDynamicLayer();
         this.drawHud();
         for (const bomb of this.bombs) {
-            this.drawSprite('bomb', bomb.col, bomb.row, time);
+            this.drawBomb(bomb);
         }
         for (const explosion of this.explosions) {
             for (const cell of explosion.cells) {
@@ -2922,7 +2984,6 @@ export class VanillaBombermanGame {
                 'softWall',
                 cell.col,
                 cell.row,
-                0,
                 `sprite softWall${destroyed ? ' destroyed' : ''}`
             );
         }
@@ -2950,17 +3011,18 @@ export class VanillaBombermanGame {
         return this.assets.bombUp;
     }
 
-    drawSprite(type, col, row, time, className = `sprite ${type}`) {
+    drawBomb(bomb) {
+        const fuseClass = this.getBombFuseClasses()[this.getBombKey(bomb)] ?? this.getBombFuseClass(bomb);
+        this.drawSprite('bomb', bomb.col, bomb.row, `sprite bomb ${fuseClass}`);
+    }
+
+    drawSprite(type, col, row, className = `sprite ${type}`) {
         const image = this.assets[type];
         const frameData = FRAME_DATA[type];
         const x = this.config.boardOffsetX + col * this.tileSize + 4;
         const y = this.config.boardOffsetY + row * this.tileSize + 4;
         if (image?.complete && frameData) {
-            const frameCount = Math.max(1, Math.floor(image.naturalWidth / frameData.width));
-            const frame = type === 'bomb'
-                ? Math.floor(time / 150) % frameCount
-                : 0;
-            this.drawSpriteFrame(image, frameData, frame, x, y, 32, 32, className);
+            this.drawSpriteFrame(image, frameData, 0, x, y, 32, 32, className);
             return;
         }
         this.addNode(`${className} fallback`, {
