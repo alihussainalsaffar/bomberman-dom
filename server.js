@@ -733,7 +733,8 @@ function cleanBombPlace(message) {
   return {
     ...cell,
     stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
-    fuseMs: Math.max(600, Math.min(5000, Math.trunc(Number(message.fuseMs)) || 2000))
+    fuseMs: Math.max(600, Math.min(5000, Math.trunc(Number(message.fuseMs)) || 2000)),
+    flameLength: Math.max(1, Math.min(25, Math.trunc(Number(message.flameLength)) || 1))
   };
 }
 

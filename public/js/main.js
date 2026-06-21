@@ -2157,7 +2157,8 @@ export class VanillaBombermanGame {
                 stageIndex: this.stageIndex,
                 col: cell.col,
                 row: cell.row,
-                fuseMs: this.config.bombFuseMs
+                fuseMs: this.config.bombFuseMs,
+                flameLength: this.powerState.flameLength
             });
             return;
         }
@@ -2165,6 +2166,7 @@ export class VanillaBombermanGame {
             col: cell.col,
             row: cell.row,
             fuseMs: this.config.bombFuseMs,
+            flameLength: this.powerState.flameLength,
             ownerId: '',
             ignorePlayer: true
         });
@@ -2203,6 +2205,7 @@ export class VanillaBombermanGame {
             col: message.col,
             row: message.row,
             fuseMs: Math.max(0, (message.fuseMs ?? this.config.bombFuseMs) - elapsed),
+            flameLength: this.normalizeBombFlameLength(message.flameLength),
             ignorePlayer: message.ownerId === this.multiplayer.playerId
         });
         this.syncBombFuseClasses();
@@ -2214,7 +2217,7 @@ export class VanillaBombermanGame {
         }
         this.audio.playSound('explosion');
         this.bombs = this.bombs.filter((item) => item !== bomb);
-        const cells = this.getExplosionCells(bomb.col, bomb.row);
+        const cells = this.getExplosionCells(bomb.col, bomb.row, bomb.flameLength);
         this.explosions.push({ cells, ttlMs: this.config.explosionMs });
         const destroyedWalls = [];
         const droppedPowerUps = [];
@@ -2291,10 +2294,15 @@ export class VanillaBombermanGame {
         }
     }
 
-    getExplosionCells(col, row) {
+    normalizeBombFlameLength(flameLength = this.powerState.flameLength) {
+        return Math.max(1, Math.trunc(Number(flameLength)) || 1);
+    }
+
+    getExplosionCells(col, row, flameLength = this.powerState.flameLength) {
+        const range = this.normalizeBombFlameLength(flameLength);
         const cells = [{ col, row }];
         for (const dir of Object.values(DIRECTIONS)) {
-            for (let i = 1; i <= this.powerState.flameLength; i++) {
+            for (let i = 1; i <= range; i++) {
                 const next = { col: col + dir.x * i, row: row + dir.y * i };
                 if (this.isHardWall(next.col, next.row)) {
                     break;
