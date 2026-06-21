@@ -3039,24 +3039,15 @@ export class VanillaBombermanGame {
         const y = this.config.boardOffsetY + row * this.tileSize;
         this.addNode('explosion horizontal', {
             left: x + 4,
-            top: y + 12,
-            width: this.tileSize - 8,
-            height: 16,
-            backgroundColor: 'rgba(255, 210, 65, 0.86)'
+            top: y + 12
         });
         this.addNode('explosion vertical', {
             left: x + 12,
-            top: y + 4,
-            width: 16,
-            height: this.tileSize - 8,
-            backgroundColor: 'rgba(255, 210, 65, 0.86)'
+            top: y + 4
         });
         this.addNode('explosion core', {
             left: x + 14,
-            top: y + 14,
-            width: 12,
-            height: 12,
-            backgroundColor: 'rgba(255, 80, 30, 0.9)'
+            top: y + 14
         });
     }
 
