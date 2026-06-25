@@ -1,5 +1,11 @@
 import { createApp, createStore, h } from '../framework/index.js';
 
+function formatChatTime(date = new Date()) {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+}
+
 export class MultiplayerClient {
     constructor(game) {
         this.game = game;
@@ -119,15 +125,15 @@ export class MultiplayerClient {
             this.messages.map((message) => {
                 const isOwnMessage = !message.system &&
                     (message.id === this.playerId || message.nickname === this.nickname);
+                const className = message.system
+                    ? 'multiplayer-message system'
+                    : (isOwnMessage ? 'multiplayer-message own' : 'multiplayer-message');
                 return h(
                     'div',
-                    {
-                        className: message.system
-                            ? 'multiplayer-message system'
-                            : 'multiplayer-message'
-                    },
+                    { className },
                     h('strong', {}, `${isOwnMessage ? 'ME' : message.nickname}: `),
-                    h('span', {}, message.text)
+                    h('span', {}, message.text),
+                    message.time ? h('span', { className: 'msg-time' }, message.time) : null
                 );
             })
         );
@@ -468,7 +474,8 @@ export class MultiplayerClient {
             id: message.id ?? '',
             nickname: message.nickname ?? 'SYSTEM',
             text: message.text ?? '',
-            system: Boolean(message.system)
+            system: Boolean(message.system),
+            time: formatChatTime()
         });
         this.messages = this.messages.slice(-40);
         this.renderMessages();

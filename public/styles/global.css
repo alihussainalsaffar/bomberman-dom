@@ -391,6 +391,7 @@ button {
 
 .multiplayer-form input:focus {
   border-color: #bdbd16;
+  box-shadow: 0 0 8px rgba(189, 189, 22, 0.55);
 }
 
 .multiplayer-form button {
@@ -398,6 +399,19 @@ button {
   border-radius: 0;
   background: #bdbd16;
   color: #000000;
+  border: 2px solid #bdbd16;
+  font-weight: bold;
+  letter-spacing: 1px;
+  transition: background 0.1s, box-shadow 0.1s, transform 0.05s;
+}
+
+.multiplayer-form button:hover {
+  background: #e8e80f;
+  box-shadow: 0 0 10px rgba(189, 189, 22, 0.6);
+}
+
+.multiplayer-form button:active {
+  transform: translateY(1px);
 }
 
 [data-role='status'],
@@ -443,16 +457,57 @@ button {
   background: #111111;
   padding: 8px;
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #555555 #0a0a0a;
+}
+
+.multiplayer-messages::-webkit-scrollbar {
+  width: 8px;
+}
+
+.multiplayer-messages::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+.multiplayer-messages::-webkit-scrollbar-thumb {
+  background: #444444;
+  border-radius: 0;
+}
+
+.multiplayer-messages::-webkit-scrollbar-thumb:hover {
+  background: #bdbd16;
 }
 
 .multiplayer-message {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  padding: 4px 7px;
+  border-radius: 2px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
+.multiplayer-messages .multiplayer-message:nth-child(even) {
+  background: rgba(255, 255, 255, 0.045);
+}
+
 .multiplayer-message strong {
+  color: #ff9f5e;
+}
+
+.multiplayer-message.own strong {
   color: #bdbd16;
+}
+
+.multiplayer-message .msg-time,
+.multiplayer-message.system .msg-time {
+  margin-left: 8px;
+  color: #6f6f6f;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.multiplayer-message.system {
+  border-left: 3px solid #78d6ff;
 }
 
 .multiplayer-message.system span,
