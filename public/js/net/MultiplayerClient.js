@@ -21,6 +21,7 @@ export class MultiplayerClient {
         this.statusMessage = '';
         this.lobbyStatusMessage = '';
         this.outSent = false;
+        this.intentionalClose = false;
         this.renderVersion = 0;
         this.renderStore = createStore({ version: 0 });
         this.root = document.createElement('section');
@@ -226,6 +227,7 @@ export class MultiplayerClient {
         this.renderMessages();
 
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        this.intentionalClose = false;
         this.socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
         this.socket.addEventListener('open', () => {
             this.send({ type: 'join', nickname, mode: this.gameMode });
@@ -239,8 +241,11 @@ export class MultiplayerClient {
             }
         });
         this.socket.addEventListener('close', () => {
-            if (this.screen === 'lobby') {
-                this.setStatus('CONNECTION CLOSED');
+            if (this.intentionalClose) {
+                return;
+            }
+            if (this.screen === 'lobby' || this.screen === 'nickname') {
+                this.handleUnexpectedDisconnect();
             }
         });
         this.socket.addEventListener('error', () => {
@@ -250,9 +255,21 @@ export class MultiplayerClient {
 
     disconnect() {
         if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
+            this.intentionalClose = true;
             this.socket.close();
         }
         this.socket = null;
+    }
+
+    handleUnexpectedDisconnect() {
+        this.setStatus('CONNECTION LOST - RETURNING TO MENU');
+        setTimeout(() => {
+            this.disconnect();
+            this.hide();
+            this.game.mode = 'solo';
+            this.game.state = 'menu';
+            this.game.audio.playMusic('title');
+        }, 2000);
     }
 
     handleMessage(message) {
@@ -340,6 +357,10 @@ export class MultiplayerClient {
             this.minPlayers = message.minPlayers ?? this.minPlayers;
             this.maxPlayers = message.maxPlayers ?? this.maxPlayers;
             this.players = message.players ?? [];
+            if (!Array.isArray(this.players) || this.players.length === 0) {
+                this.setStatus('CANNOT START - NO PLAYERS');
+                return;
+            }
             this.addMessage({ nickname: 'SYSTEM', text: 'GAME STARTED', system: true });
             this.game.startMultiplayerGame(
                 this.players,
