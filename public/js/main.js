@@ -15,6 +15,7 @@ import { createMainMenuUI } from './ui/MainMenuUI.js';
 import { createSettingsUI } from './ui/SettingsUI.js';
 import { createPauseMenuUI } from './ui/PauseMenuUI.js';
 import { createGameOverUI } from './ui/GameOverUI.js';
+import { createGameWinUI } from './ui/GameWinUI.js';
 import { InputController } from './input/InputController.js';
 import { MultiplayerClient } from './net/MultiplayerClient.js';
 import { AudioManager } from './audio/AudioManager.js';
@@ -131,6 +132,8 @@ export class VanillaBombermanGame {
         this.settingsCallerState = 'menu';
         this.pauseMenuUI = null;
         this.gameOverUI = null;
+        this.gameWinUI = null;
+        this.winnerName = '';
         window.addEventListener('resize', this.onViewportResize);
         window.addEventListener('orientationchange', this.onViewportResize);
         this.requestViewportFit();
@@ -229,15 +232,7 @@ export class VanillaBombermanGame {
         }
 
         if (this.state === 'complete') {
-            if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
-                this.audio.playMusic('title');
-                this.state = 'menu';
-                if (this.mode === 'multiplayer') {
-                    this.multiplayer.hide();
-                    this.multiplayer.disconnect();
-                    this.mode = 'solo';
-                }
-            }
+            // GameWinUI owns the win screen and the PLAY AGAIN interaction.
             return;
         }
 
@@ -418,6 +413,7 @@ export class VanillaBombermanGame {
 
         if (message.complete || message.stageIndex >= STAGES.length) {
             this.stageIndex = Math.min(message.stageIndex ?? STAGES.length, STAGES.length - 1);
+            this.winnerName = winner;
             this.showMessage(`${winner} WINS`, 1800);
             this.state = 'complete';
             return;
@@ -642,6 +638,26 @@ export class VanillaBombermanGame {
                 this.gameOverUI = null;
                 this.audio.playMusic('title');
                 this.state = 'menu';
+            },
+        });
+    }
+
+    _createGameWinUI() {
+        const winnerName = this.winnerName || this.multiplayer.getOwnNickname() || 'PLAYER';
+        return createGameWinUI({
+            surface:     this.surface,
+            winnerName,
+            score:       this.score,
+            onPlayAgain: () => {
+                this.gameWinUI?.destroy();
+                this.gameWinUI = null;
+                this.audio.playMusic('title');
+                this.state = 'menu';
+                if (this.mode === 'multiplayer') {
+                    this.multiplayer.hide();
+                    this.multiplayer.disconnect();
+                    this.mode = 'solo';
+                }
             },
         });
     }

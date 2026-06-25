@@ -136,6 +136,7 @@ export class PlayerState {
                     this.audio.playMusic('bonusTheme');
                 }
             });
+            this.winnerName = this.multiplayer.getOwnNickname() || 'PLAYER';
             this.state = 'complete';
             return;
         }

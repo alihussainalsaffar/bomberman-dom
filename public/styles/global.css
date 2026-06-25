@@ -953,3 +953,104 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   margin: 16px 0 0;
   letter-spacing: 1px;
 }
+
+/* ── Game Win Overlay (Member 4 – Task 5) ──────────────────────────── */
+#game-win-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+
+/* Reset .game-surface div { position: absolute } for all inner divs */
+#game-win-overlay div {
+  position: static;
+}
+
+#game-win-overlay .gw-dimmer {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-win-overlay .gw-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #0a0a0a;
+  border: 3px solid #bdbd16;
+  box-shadow: 0 0 26px rgba(189, 189, 22, 0.45);
+  padding: 36px 48px 30px;
+  min-width: 300px;
+  gap: 0;
+}
+
+#game-win-overlay .gw-title {
+  font-family: 'BitBold', sans-serif;
+  font-size: 34px;
+  color: #bdbd16;
+  letter-spacing: 6px;
+  margin: 0 0 16px;
+  text-shadow: 0 0 12px rgba(189, 189, 22, 0.6);
+}
+
+#game-win-overlay .gw-winner {
+  font-family: 'BitBold', sans-serif;
+  font-size: 18px;
+  color: #ffffff;
+  letter-spacing: 2px;
+  margin: 0 0 10px;
+}
+
+#game-win-overlay .gw-score {
+  font-family: 'BitBold', sans-serif;
+  font-size: 16px;
+  color: #f4c542;
+  letter-spacing: 2px;
+  margin: 0 0 28px;
+}
+
+#game-win-overlay .gw-buttons {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+#game-win-overlay .gw-btn {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #bdbd16;
+  background: #111111;
+  color: #dddddd;
+  font-family: 'BitBold', sans-serif;
+  font-size: 15px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: border-color 0.08s, background 0.08s, color 0.08s;
+}
+
+#game-win-overlay .gw-btn:hover {
+  border-color: #bdbd16;
+  background: #bdbd16;
+  color: #000000;
+}
+
+#game-win-overlay .gw-hint {
+  color: #444444;
+  font-size: 10px;
+  margin: 16px 0 0;
+  letter-spacing: 1px;
+}

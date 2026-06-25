@@ -74,7 +74,12 @@ export class GameRenderer {
                 this.drawMatchOverPopup();
             }
             if (this.state === 'complete') {
-                this.drawOverlay('YOU WIN', 'Press Enter');
+                if (!this.gameWinUI) {
+                    this.gameWinUI = this._createGameWinUI();
+                }
+            } else if (this.gameWinUI) {
+                this.gameWinUI.destroy();
+                this.gameWinUI = null;
             }
         }
         finally {
