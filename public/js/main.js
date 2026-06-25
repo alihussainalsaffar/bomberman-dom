@@ -16,6 +16,7 @@ import { createSettingsUI } from './ui/SettingsUI.js';
 import { createPauseMenuUI } from './ui/PauseMenuUI.js';
 import { createGameOverUI } from './ui/GameOverUI.js';
 import { createGameWinUI } from './ui/GameWinUI.js';
+import { createLeaderboardUI } from './ui/LeaderboardUI.js';
 import { InputController } from './input/InputController.js';
 import { MultiplayerClient } from './net/MultiplayerClient.js';
 import { AudioManager } from './audio/AudioManager.js';
@@ -134,6 +135,7 @@ export class VanillaBombermanGame {
         this.gameOverUI = null;
         this.gameWinUI = null;
         this.winnerName = '';
+        this.leaderboardUI = null;
         window.addEventListener('resize', this.onViewportResize);
         window.addEventListener('orientationchange', this.onViewportResize);
         this.requestViewportFit();
@@ -193,6 +195,10 @@ export class VanillaBombermanGame {
         }
 
         if (this.state === 'settings') {
+            return;
+        }
+
+        if (this.state === 'leaderboard') {
             return;
         }
 
@@ -598,6 +604,11 @@ export class VanillaBombermanGame {
                 this.settingsCallerState = 'menu';
                 this.state = 'settings';
             },
+            onLeaderboard: () => {
+                this.mainMenuUI?.destroy();
+                this.mainMenuUI = null;
+                this.state = 'leaderboard';
+            },
         });
     }
 
@@ -658,6 +669,17 @@ export class VanillaBombermanGame {
                     this.multiplayer.disconnect();
                     this.mode = 'solo';
                 }
+            },
+        });
+    }
+
+    _createLeaderboardUI() {
+        return createLeaderboardUI({
+            surface: this.surface,
+            onBack:  () => {
+                this.leaderboardUI?.destroy();
+                this.leaderboardUI = null;
+                this.state = 'menu';
             },
         });
     }

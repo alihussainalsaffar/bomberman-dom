@@ -1054,3 +1054,132 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   margin: 16px 0 0;
   letter-spacing: 1px;
 }
+
+/* ── Leaderboard Overlay (Member 4 – Task 7) ───────────────────────── */
+#leaderboard-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  background: #000000;
+  outline: none;
+  overflow-y: auto;
+}
+
+/* Reset .game-surface div { position: absolute } for all inner divs */
+#leaderboard-overlay div {
+  position: static;
+}
+
+#leaderboard-overlay .lb-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 24px;
+  gap: 18px;
+}
+
+#leaderboard-overlay .lb-title {
+  font-family: 'BitBold', sans-serif;
+  font-size: 30px;
+  color: #bdbd16;
+  letter-spacing: 5px;
+  margin: 0;
+}
+
+#leaderboard-overlay .lb-empty {
+  color: #888888;
+  font-size: 16px;
+  letter-spacing: 2px;
+  margin: 30px 0;
+}
+
+#leaderboard-overlay .lb-table {
+  display: flex;
+  flex-direction: column;
+  width: 460px;
+  max-width: 100%;
+  border: 2px solid #bdbd16;
+}
+
+#leaderboard-overlay .lb-row {
+  display: grid;
+  grid-template-columns: 54px 1fr 84px 124px;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  color: #dddddd;
+  font-size: 13px;
+}
+
+#leaderboard-overlay .lb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#leaderboard-overlay .lb-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+#leaderboard-overlay .lb-head {
+  background: #1a1a1a;
+  color: #bdbd16;
+  letter-spacing: 1px;
+  font-size: 12px;
+}
+
+#leaderboard-overlay .lb-first {
+  color: #bdbd16;
+  border-left: 3px solid #bdbd16;
+}
+
+#leaderboard-overlay .lb-score,
+#leaderboard-overlay .lb-date {
+  text-align: right;
+  white-space: nowrap;
+}
+
+#leaderboard-overlay .lb-buttons {
+  display: flex;
+  gap: 12px;
+  width: 460px;
+  max-width: 100%;
+}
+
+#leaderboard-overlay .lb-btn {
+  flex: 1;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #555555;
+  background: #111111;
+  color: #ffffff;
+  font-family: 'BitBold', sans-serif;
+  font-size: 15px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: border-color 0.08s, background 0.08s, color 0.08s;
+}
+
+#leaderboard-overlay .lb-btn:hover {
+  border-color: #aaaaaa;
+  background: #1e1e1e;
+}
+
+#leaderboard-overlay .lb-back:hover {
+  border-color: #bdbd16;
+  background: #bdbd16;
+  color: #000000;
+}
+
+#leaderboard-overlay .lb-clear:hover {
+  border-color: #f05454;
+  background: #f05454;
+  color: #000000;
+}

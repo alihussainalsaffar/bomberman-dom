@@ -6,7 +6,7 @@ const MAIN_BUTTONS = [
     { id: 'journey',     label: 'NEW JOURNEY' },
     { id: 'continue',    label: 'CONTINUE' },
     { id: 'settings',    label: 'SETTINGS' },
-    { id: 'leaderboard', label: 'LEADERBOARD', disabled: true },
+    { id: 'leaderboard', label: 'LEADERBOARD' },
 ];
 
 const MODE_BUTTONS = [
@@ -16,7 +16,7 @@ const MODE_BUTTONS = [
     { id: 'back',        label: '← BACK' },
 ];
 
-export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCoop, onContinue, onSettings }) {
+export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCoop, onContinue, onSettings, onLeaderboard }) {
     const overlay = document.createElement('div');
     overlay.id = 'main-menu-overlay';
     surface.appendChild(overlay);
@@ -35,6 +35,7 @@ export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCo
         if (id === 'coop')        { onCoop();        return; }
         if (id === 'continue')    { onContinue();    return; }
         if (id === 'settings')    { onSettings?.();  return; }
+        if (id === 'leaderboard') { onLeaderboard?.(); return; }
     }
 
     function renderBtn(btn, index, selected) {

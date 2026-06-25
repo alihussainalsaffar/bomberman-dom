@@ -38,6 +38,16 @@ export class GameRenderer {
                 this.settingsUI.destroy();
                 this.settingsUI = null;
             }
+            if (this.state === 'leaderboard') {
+                if (!this.leaderboardUI) {
+                    this.leaderboardUI = this._createLeaderboardUI();
+                }
+                return;
+            }
+            if (this.leaderboardUI) {
+                this.leaderboardUI.destroy();
+                this.leaderboardUI = null;
+            }
             if (this.state === 'coop') {
                 this.renderCoopMenu();
                 return;
