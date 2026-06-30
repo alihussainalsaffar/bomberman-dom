@@ -246,6 +246,29 @@ export class MultiplayerSync {
         }
     }
 
+    applyMultiplayerPlayerHit(message) {
+        if (this.mode !== 'multiplayer' ||
+            message.stageIndex !== this.stageIndex ||
+            message.targetId !== this.multiplayer.playerId) {
+            return;
+        }
+        const hitId = message.hitId || `${message.ownerId}:${message.bombId}:${message.targetId}`;
+        if (!this.multiplayerHitIds) {
+            this.multiplayerHitIds = new Set();
+        }
+        if (this.multiplayerHitIds.has(hitId)) {
+            return;
+        }
+        this.multiplayerHitIds.add(hitId);
+        if (this.multiplayerHitIds.size > 100) {
+            this.multiplayerHitIds.clear();
+            this.multiplayerHitIds.add(hitId);
+        }
+        if (this.canPlayerLoseLife('YOU DIED')) {
+            this.killPlayer('YOU DIED');
+        }
+    }
+
     addSyncedPowerUp(powerUp) {
         if (!POWER_UP_TYPES.includes(powerUp.type)) {
             return false;

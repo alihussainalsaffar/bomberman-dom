@@ -298,6 +298,20 @@ function handleClientMessage(client, message) {
     return;
   }
 
+  if (message.type === 'playerHit') {
+    const hit = cleanPlayerHit(message);
+    if (hit) {
+      broadcast({
+        type: 'playerHit',
+        hitId: randomUUID(),
+        ownerId: client.id,
+        nickname: client.nickname,
+        ...hit
+      });
+    }
+    return;
+  }
+
   if (message.type === 'enemyState') {
     broadcast({
       type: 'enemyState',
@@ -735,6 +749,18 @@ function cleanBombPlace(message) {
     stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
     fuseMs: Math.max(600, Math.min(5000, Math.trunc(Number(message.fuseMs)) || 2000)),
     flameLength: Math.max(1, Math.min(25, Math.trunc(Number(message.flameLength)) || 1))
+  };
+}
+
+function cleanPlayerHit(message) {
+  const targetId = String(message.targetId || '');
+  if (!targetId || !getJoinedClients().some((client) => client.id === targetId)) {
+    return null;
+  }
+  return {
+    stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+    targetId,
+    bombId: String(message.bombId || '').slice(0, 80)
   };
 }
 

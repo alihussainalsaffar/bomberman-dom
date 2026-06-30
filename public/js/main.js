@@ -112,6 +112,7 @@ export class VanillaBombermanGame {
         this.lastMultiplayerStateSent = 0;
         this.lastEnemyStateSent = 0;
         this.lastEnemyStateReceived = 0;
+        this.multiplayerHitIds = new Set();
         this.multiplayerSeed = '';
         this.multiplayerStageStartedAt = 0;
         this.matchRestartAt = 0;
@@ -347,6 +348,7 @@ export class VanillaBombermanGame {
         this.multiplayerStageStartedAt = stageStartedAt || Date.now();
         this.matchRestartAt = 0;
         this.stageAdvancePending = false;
+        this.multiplayerHitIds.clear();
         this.lastEnemyStateReceived = performance.now();
         this.stageIndex = stageIndex ?? 0;
         this.lives = this.config.startingLives;

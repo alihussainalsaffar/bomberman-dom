@@ -166,9 +166,29 @@ export class BombSystem {
             }
         }
         this.syncBombFuseClasses();
+        this.sendMultiplayerBombHits(bomb, cells);
         if (cells.some((cell) => this.entityTouchesCell(this.player, cell)) &&
             this.canPlayerLoseLife('YOU DIED')) {
             this.killPlayer('YOU DIED');
+        }
+    }
+
+    sendMultiplayerBombHits(bomb, cells) {
+        if (this.mode !== 'multiplayer' || !this.isOwnBomb(bomb)) {
+            return;
+        }
+        for (const player of this.remotePlayers.values()) {
+            if (player.dead || player.out || player.lives <= 0) {
+                continue;
+            }
+            if (cells.some((cell) => this.entityTouchesCell(player, cell))) {
+                this.multiplayer.sendPlayerHit({
+                    stageIndex: this.stageIndex,
+                    targetId: player.id,
+                    bombId: bomb.id ?? '',
+                    ownerId: this.multiplayer.playerId
+                });
+            }
         }
     }
 

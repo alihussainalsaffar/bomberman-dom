@@ -320,6 +320,11 @@ export class MultiplayerClient {
             return;
         }
 
+        if (message.type === 'playerHit') {
+            this.game.applyMultiplayerPlayerHit(message);
+            return;
+        }
+
         if (message.type === 'enemyState') {
             this.game.applyEnemyState(message);
             return;
@@ -473,6 +478,10 @@ export class MultiplayerClient {
 
     sendBombPlace(bomb) {
         this.send({ type: 'bombPlace', ...bomb });
+    }
+
+    sendPlayerHit(hit) {
+        this.send({ type: 'playerHit', ...hit });
     }
 
     sendEnemyState(state) {
