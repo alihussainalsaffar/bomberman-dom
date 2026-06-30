@@ -564,6 +564,12 @@ function stopLobbyTicker() {
 function getLobbySnapshot() {
   const config = getLobbyConfig();
   const now = Date.now();
+  const waitElapsed = lobby.openedAt
+    ? Math.min(
+        Math.ceil(config.waitMs / 1000),
+        Math.floor((now - lobby.openedAt) / 1000) + 1
+      )
+    : 1;
   const waitRemaining = lobby.openedAt
     ? Math.max(0, Math.ceil((config.waitMs - (now - lobby.openedAt)) / 1000))
     : Math.ceil(config.waitMs / 1000);
@@ -577,6 +583,7 @@ function getLobbySnapshot() {
     mode: lobby.mode,
     minPlayers: config.minPlayers,
     maxPlayers: config.maxPlayers,
+    waitElapsed,
     waitRemaining,
     countdownRemaining,
     started: lobby.started,

@@ -396,7 +396,15 @@ export class MultiplayerClient {
             this.lobbyStatusMessage = `WAITING FOR ${minPlayers - count} MORE PLAYER`;
         }
         else {
-            this.lobbyStatusMessage = `WAITING FOR PLAYER ${maxPlayers} - ${snapshot.waitRemaining}s`;
+            const waitElapsed = snapshot.waitElapsed;
+            const statusText = `WAITING FOR PLAYER ${maxPlayers} - ${waitElapsed}`;
+            console.log('Lobby wait timer', {
+                waitElapsed,
+                waitRemaining: snapshot.waitRemaining,
+                countdownRemaining: snapshot.countdownRemaining,
+                statusText
+            });
+            this.lobbyStatusMessage = statusText;
         }
 
         this.render();
