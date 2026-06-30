@@ -381,10 +381,6 @@ function joinLobby(client, rawNickname, rawMode) {
   client.mode = lobby.mode;
   client.joined = true;
 
-  if (!lobby.openedAt) {
-    lobby.openedAt = Date.now();
-  }
-
   broadcastSystem(`${client.nickname} joined`);
   evaluateLobby();
   broadcastLobby();
@@ -431,11 +427,16 @@ function evaluateLobby() {
   const config = getLobbyConfig();
   const count = getJoinedClients().length;
   if (count < config.minPlayers) {
+    lobby.openedAt = 0;
     lobby.countdownStartedAt = 0;
     return;
   }
 
   const now = Date.now();
+  if (!lobby.openedAt) {
+    lobby.openedAt = now;
+  }
+
   const waitExpired = lobby.openedAt && now - lobby.openedAt >= config.waitMs;
   if (!lobby.countdownStartedAt && (count >= config.maxPlayers || waitExpired)) {
     lobby.countdownStartedAt = now;
