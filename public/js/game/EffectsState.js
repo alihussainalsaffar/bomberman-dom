@@ -41,6 +41,34 @@ export class EffectsState {
         return record;
     }
 
+    mergeSoftWallDestruction(key, options = {}) {
+        const destroyedWalls = this.getDestroyedSoftWalls();
+        const record = destroyedWalls[key];
+        if (!record) {
+            return false;
+        }
+
+        const nextRecord = {
+            ...record,
+            doorVisible: record.doorVisible || Boolean(options.doorVisible),
+            powerUp: record.powerUp ?? options.powerUp ?? null
+        };
+
+        if (nextRecord.doorVisible === record.doorVisible &&
+            nextRecord.powerUp === record.powerUp) {
+            return false;
+        }
+
+        this.softWallStore.update({
+            destroyedWalls: {
+                ...destroyedWalls,
+                [key]: nextRecord
+            }
+        });
+
+        return true;
+    }
+
     processSoftWallDestructions(time) {
         const destroyedWalls = this.getDestroyedSoftWalls();
         for (const [key, record] of Object.entries(destroyedWalls)) {

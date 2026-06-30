@@ -210,17 +210,34 @@ export class MultiplayerSync {
             this.cellKey(powerUp.col, powerUp.row),
             powerUp
         ]));
+        const queuedPowerUpKeys = new Set();
 
         for (const key of destroyedKeys) {
-            if (!this.softWalls.has(key) || this.isSoftWallDestroying(key)) {
+            const powerUp = powerUpsByKey.get(key) ?? null;
+            if (this.isSoftWallDestroying(key)) {
+                const cell = this.parseCellKey(key);
+                const destroysDoor = cell.col === this.door.col && cell.row === this.door.row && message.doorVisible;
+                if (powerUp) {
+                    queuedPowerUpKeys.add(key);
+                }
+                mapChanged = this.mergeSoftWallDestruction(key, {
+                    doorVisible: destroysDoor,
+                    powerUp
+                }) || mapChanged;
+                continue;
+            }
+            if (!this.softWalls.has(key)) {
                 continue;
             }
             const cell = this.parseCellKey(key);
             const destroysDoor = cell.col === this.door.col && cell.row === this.door.row && message.doorVisible;
             const record = this.markSoftWallDestroyed(cell, {
                 doorVisible: destroysDoor,
-                powerUp: powerUpsByKey.get(key) ?? null
+                powerUp
             });
+            if (record && powerUp) {
+                queuedPowerUpKeys.add(key);
+            }
             mapChanged = Boolean(record) || mapChanged;
         }
 
@@ -231,7 +248,7 @@ export class MultiplayerSync {
         }
 
         for (const powerUp of message.powerUps ?? []) {
-            if (destroyedKeys.has(this.cellKey(powerUp.col, powerUp.row))) {
+            if (queuedPowerUpKeys.has(this.cellKey(powerUp.col, powerUp.row))) {
                 continue;
             }
             mapChanged = this.addSyncedPowerUp(powerUp) || mapChanged;
