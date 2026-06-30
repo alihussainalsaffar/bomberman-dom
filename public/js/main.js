@@ -9,6 +9,7 @@ import {
   SAVE_KEY,
   STAGES
 } from './config/constants.js';
+import { applyStoredAudioSettings } from './config/SettingsStore.js';
 import { createApp, createStore, h } from './framework/index.js';
 import { PerformanceMonitor } from './performance/PerformanceMonitor.js';
 import { createMainMenuUI } from './ui/MainMenuUI.js';
@@ -145,6 +146,7 @@ export class VanillaBombermanGame {
     async start() {
         this.assets = await loadImages(IMAGE_SOURCES);
         this.state = 'menu';
+        applyStoredAudioSettings(this.audio);
         this.audio.playMusic('title');
         this.requestViewportFit();
         requestAnimationFrame((time) => this.loop(time));

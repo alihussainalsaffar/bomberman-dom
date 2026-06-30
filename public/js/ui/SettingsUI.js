@@ -2,8 +2,7 @@ import { h, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 import { GAME_CONTROLS_CONFIG } from '../config/GameRuntimeConfig.js';
-
-const SETTINGS_KEY = 'bombermanSettings';
+import { loadSettings, saveSettings, applyAudioSettings } from '../config/SettingsStore.js';
 
 const CONTROL_LABELS = {
     up:          'MOVE UP',
@@ -19,29 +18,6 @@ const CONTROL_LABELS = {
     menuSelect:  'MENU SELECT',
 };
 
-function loadSettings() {
-    try {
-        const raw = localStorage.getItem(SETTINGS_KEY);
-        if (raw) {
-            const s = JSON.parse(raw);
-            return {
-                musicVolume: s.musicVolume ?? 80,
-                sfxVolume:   s.sfxVolume   ?? 70,
-                muted:       s.muted       ?? false,
-            };
-        }
-    } catch {}
-    return { musicVolume: 80, sfxVolume: 70, muted: false };
-}
-
-function saveSettings(state) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        musicVolume: state.musicVolume,
-        sfxVolume:   state.sfxVolume,
-        muted:       state.muted,
-    }));
-}
-
 export function createSettingsUI({ surface, audio, onBack }) {
     const overlay = document.createElement('div');
     overlay.id = 'settings-overlay';
@@ -50,17 +26,13 @@ export function createSettingsUI({ surface, audio, onBack }) {
     const initial = loadSettings();
     const store = createStore(initial);
 
-    audio.setMusicVolume(initial.musicVolume / 100);
-    audio.setSfxVolume(initial.sfxVolume / 100);
-    audio.setMuted(initial.muted);
+    applyAudioSettings(audio, initial);
 
     function commit(patch) {
         store.update(patch);
         const s = store.getState();
         saveSettings(s);
-        audio.setMusicVolume(s.musicVolume / 100);
-        audio.setSfxVolume(s.sfxVolume / 100);
-        audio.setMuted(s.muted);
+        applyAudioSettings(audio, s);
     }
 
     const view = ({ state }) => {
