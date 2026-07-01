@@ -89,6 +89,16 @@ export class BombSystem {
         this.syncBombFuseClasses();
     }
 
+    detonateSyncedBomb(message) {
+        if (this.mode !== 'multiplayer' || message.stageIndex !== this.stageIndex) {
+            return;
+        }
+        const bomb = this.bombs.find((item) => item.id === message.id);
+        if (bomb) {
+            bomb.fuseMs = 0;
+        }
+    }
+
     explodeBomb(bomb) {
         if (!this.bombs.includes(bomb)) {
             return;

@@ -111,7 +111,7 @@ export class PlayerState {
         }
         if (!this.entityTouchesCell(this.player, this.door)) {
             return;
-        }
+      }
         this.score += Math.max(0, Math.floor(this.timeLeft)) * 10;
         const nextStageIndex = this.stageIndex + 1;
         if (this.mode === 'multiplayer') {
@@ -140,6 +140,9 @@ export class PlayerState {
             this.state = 'complete';
             return;
         }
+      this.powerState = this._getDefaultPowerState();
+            this.lives = this.config.startingLives;
+
         this.startStage(false);
     }
 

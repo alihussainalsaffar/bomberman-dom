@@ -278,6 +278,9 @@ export class VanillaBombermanGame {
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.explodeBomb)) {
             const toExplode = this.bombs.filter((b) => this.isOwnBomb(b));
             for (const bomb of toExplode) {
+                if (this.mode === 'multiplayer' && bomb.id) {
+                    this.multiplayer.sendBombDetonate({ stageIndex: this.stageIndex, id: bomb.id });
+                }
                 this.explodeBomb(bomb);
             }
         }
@@ -438,6 +441,8 @@ export class VanillaBombermanGame {
         this.multiplayerStageStartedAt = message.stageStartedAt || Date.now();
         this.mapLayout = null;
         this.createRemotePlayersFromLobby();
+        this.powerState = this._getDefaultPowerState();
+        this.lives = this.config.startingLives;
         this.startStage(false);
         this.syncMultiplayerClock();
         if (wasSpectating) {

@@ -298,6 +298,19 @@ function handleClientMessage(client, message) {
     return;
   }
 
+  if (message.type === 'bombDetonate') {
+    const bombId = typeof message.id === 'string' ? message.id : '';
+    if (bombId) {
+      broadcast({
+        type: 'bombDetonate',
+        ownerId: client.id,
+        stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+        id: bombId
+      });
+    }
+    return;
+  }
+
   if (message.type === 'playerHit') {
     const hit = cleanPlayerHit(message);
     if (hit) {

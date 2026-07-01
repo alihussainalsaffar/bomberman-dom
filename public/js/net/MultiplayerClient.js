@@ -320,6 +320,11 @@ export class MultiplayerClient {
             return;
         }
 
+        if (message.type === 'bombDetonate') {
+            this.game.detonateSyncedBomb(message);
+            return;
+        }
+
         if (message.type === 'playerHit') {
             this.game.applyMultiplayerPlayerHit(message);
             return;
@@ -486,6 +491,10 @@ export class MultiplayerClient {
 
     sendBombPlace(bomb) {
         this.send({ type: 'bombPlace', ...bomb });
+    }
+
+    sendBombDetonate(detonation) {
+        this.send({ type: 'bombDetonate', ...detonation });
     }
 
     sendPlayerHit(hit) {
