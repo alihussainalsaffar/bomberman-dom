@@ -1,6 +1,7 @@
 import { h, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
+import { bindEvent } from '../framework/events.js';
 
 export function createGameOverUI({ surface, score, onRestart, onMainMenu }) {
     const overlay = document.createElement('div');
@@ -8,7 +9,7 @@ export function createGameOverUI({ surface, score, onRestart, onMainMenu }) {
     overlay.tabIndex = 0;
     surface.appendChild(overlay);
 
-    overlay.addEventListener('keydown', (e) => {
+    bindEvent(overlay, 'keydown', (e) => {
         if (e.key === 'Enter') onRestart();
     });
     requestAnimationFrame(() => overlay.focus());

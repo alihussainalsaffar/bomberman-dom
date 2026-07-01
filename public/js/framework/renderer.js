@@ -1,4 +1,4 @@
-import { createEventSystem } from './events.js';
+import { bindEvent, unbindEvent } from './events.js';
 
 function applyStyle(element, nextStyle, previousStyle = {}) {
   if (typeof nextStyle === 'string') {
@@ -24,7 +24,7 @@ function applyStyle(element, nextStyle, previousStyle = {}) {
   }
 }
 
-function setAttribute(element, key, value, eventTools) {
+function setAttribute(element, key, value) {
   if (key === 'className') {
     if (value === false || value === null || value === undefined) {
       element.removeAttribute('class');
@@ -54,10 +54,15 @@ function setAttribute(element, key, value, eventTools) {
     return;
   }
 
-  if (key.startsWith('on') && typeof value === 'function') {
-    const eventName = key.slice(2).toLowerCase();
-    eventTools.ensureDelegated(eventName);
-    eventTools.system.bind(element, eventName, value);
+  // Event props (onClick, onPointerdown, onSubmit, …) are handled by the
+  // framework's event system (native on* properties, no addEventListener).
+  if (key.startsWith('on')) {
+    const eventType = key.slice(2).toLowerCase();
+    if (typeof value === 'function') {
+      bindEvent(element, eventType, value);
+    } else {
+      unbindEvent(element, eventType);
+    }
     return;
   }
 
@@ -74,18 +79,18 @@ function setAttribute(element, key, value, eventTools) {
   element.setAttribute(key, value);
 }
 
-function createRealNode(vnode, eventTools) {
+function createRealNode(vnode) {
   if (vnode.type === 'TEXT') {
     return document.createTextNode(vnode.text);
   }
 
   const element = document.createElement(vnode.tag);
   Object.entries(vnode.props || {}).forEach(([key, value]) => {
-    setAttribute(element, key, value, eventTools);
+    setAttribute(element, key, value);
   });
 
   (vnode.children || []).forEach((child) => {
-    element.appendChild(createRealNode(child, eventTools));
+    element.appendChild(createRealNode(child));
   });
 
   return element;
@@ -98,7 +103,7 @@ function changed(a, b) {
     a?.tag !== b?.tag;
 }
 
-function updateAttributes(element, newProps, oldProps, eventTools) {
+function updateAttributes(element, newProps, oldProps) {
   const keys = new Set([
     ...Object.keys(newProps || {}),
     ...Object.keys(oldProps || {})
@@ -117,11 +122,11 @@ function updateAttributes(element, newProps, oldProps, eventTools) {
       return;
     }
 
-    setAttribute(element, key, nextValue, eventTools);
+    setAttribute(element, key, nextValue);
   });
 }
 
-function patch(parent, newNode, oldNode, index, eventTools) {
+function patch(parent, newNode, oldNode, index) {
   if (newNode === oldNode) {
     return;
   }
@@ -129,7 +134,7 @@ function patch(parent, newNode, oldNode, index, eventTools) {
   const existing = parent.childNodes[index];
 
   if (!oldNode) {
-    parent.appendChild(createRealNode(newNode, eventTools));
+    parent.appendChild(createRealNode(newNode));
     return;
   }
 
@@ -141,7 +146,7 @@ function patch(parent, newNode, oldNode, index, eventTools) {
   }
 
   if (changed(newNode, oldNode)) {
-    parent.replaceChild(createRealNode(newNode, eventTools), existing);
+    parent.replaceChild(createRealNode(newNode), existing);
     return;
   }
 
@@ -152,33 +157,24 @@ function patch(parent, newNode, oldNode, index, eventTools) {
     return;
   }
 
-  updateAttributes(existing, newNode.props, oldNode.props, eventTools);
+  updateAttributes(existing, newNode.props, oldNode.props);
 
   const sharedLength = Math.min(newNode.children.length, oldNode.children.length);
 
   for (let childIndex = 0; childIndex < sharedLength; childIndex++) {
-    patch(
-      existing,
-      newNode.children[childIndex],
-      oldNode.children[childIndex],
-      childIndex,
-      eventTools
-    );
+    patch(existing, newNode.children[childIndex], oldNode.children[childIndex], childIndex);
   }
 
   for (let childIndex = sharedLength; childIndex < newNode.children.length; childIndex++) {
-    patch(existing, newNode.children[childIndex], undefined, childIndex, eventTools);
+    patch(existing, newNode.children[childIndex], undefined, childIndex);
   }
 
   for (let childIndex = oldNode.children.length - 1; childIndex >= newNode.children.length; childIndex--) {
-    patch(existing, undefined, oldNode.children[childIndex], childIndex, eventTools);
+    patch(existing, undefined, oldNode.children[childIndex], childIndex);
   }
 }
 
 export function createApp({ root, view, store, router }) {
-  const eventSystem = createEventSystem();
-  const rootEvents = eventSystem.attachRoot(root);
-  const eventTools = { ...rootEvents, system: eventSystem };
   let currentTree = null;
 
   const render = () => {
@@ -189,7 +185,7 @@ export function createApp({ root, view, store, router }) {
       router
     });
 
-    patch(root, nextTree, currentTree, 0, eventTools);
+    patch(root, nextTree, currentTree, 0);
     currentTree = nextTree;
   };
 

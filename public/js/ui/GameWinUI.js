@@ -1,6 +1,7 @@
 import { h, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
+import { bindEvent } from '../framework/events.js';
 
 const LEADERBOARD_KEY = 'bombermanLeaderboard';
 
@@ -31,7 +32,7 @@ export function createGameWinUI({ surface, winnerName, score, onPlayAgain }) {
     const name = (winnerName && String(winnerName).trim()) || 'PLAYER';
     saveToLeaderboard(name, score);
 
-    overlay.addEventListener('keydown', (e) => {
+    bindEvent(overlay, 'keydown', (e) => {
         if (e.key === 'Enter') onPlayAgain();
     });
     setTimeout(() => overlay.focus(), 0);
