@@ -87,6 +87,13 @@ export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCo
             if (btn && !isDisabled(btn)) activate(btn.id);
         },
 
+        triggerButton(id) {
+            const { screen } = store.getState();
+            const buttons = screen === 'main' ? MAIN_BUTTONS : MODE_BUTTONS;
+            const btn = buttons.find((b) => b.id === id);
+            if (btn && !isDisabled(btn)) activate(btn.id);
+        },
+
         destroy() {
             app.destroy();
             overlay.remove();

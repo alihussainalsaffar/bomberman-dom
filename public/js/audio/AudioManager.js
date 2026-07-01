@@ -25,6 +25,7 @@ export class AudioManager {
         this._musicVolume = 0.45;
         this._sfxVolume = 0.7;
         this._muted = false;
+        this._unlockArmed = false;
     }
 
     setMusicVolume(v) {
@@ -55,7 +56,27 @@ export class AudioManager {
         audio.volume = this._muted ? 0 : this._musicVolume;
         this._music = audio;
         this._musicKey = key;
-        audio.play().catch(() => {});
+        // Browsers block audio until the first user gesture. If this play is
+        // rejected (e.g. the main menu music on launch), resume it on the next
+        // interaction instead of silently giving up.
+        audio.play().catch(() => this._armAutoplayUnlock());
+    }
+
+    _armAutoplayUnlock() {
+        if (this._unlockArmed) return;
+        this._unlockArmed = true;
+        const resume = () => {
+            window.removeEventListener('pointerdown', resume);
+            window.removeEventListener('keydown', resume);
+            window.removeEventListener('touchstart', resume);
+            this._unlockArmed = false;
+            if (this._music && this._music.paused) {
+                this._music.play().catch(() => {});
+            }
+        };
+        window.addEventListener('pointerdown', resume);
+        window.addEventListener('keydown', resume);
+        window.addEventListener('touchstart', resume);
     }
 
     stopMusic() {

@@ -13,6 +13,9 @@ export class FlowControl {
             this.input.wasPressed(GAME_CONTROLS_CONFIG.start)) {
             this.mainMenuUI.activate();
         }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.continueGame)) {
+            this.mainMenuUI.triggerButton('continue');
+        }
     }
 
     handleMenuPointer(event) {
