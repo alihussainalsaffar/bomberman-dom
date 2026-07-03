@@ -16,6 +16,29 @@ export class FlowControl {
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.continueGame)) {
             this.mainMenuUI.triggerButton('continue');
         }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+            // only the mode select screen has a back button, so this
+            // does nothing on the main screen
+            this.mainMenuUI.triggerButton('back');
+        }
+    }
+
+    handleSettingsInput() {
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+            this.settingsUI?.destroy();
+            this.settingsUI = null;
+            this.state = this.settingsCallerState || 'menu';
+            this.input.clearPressed();
+        }
+    }
+
+    handleLeaderboardInput() {
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+            this.leaderboardUI?.destroy();
+            this.leaderboardUI = null;
+            this.state = 'menu';
+            this.input.clearPressed();
+        }
     }
 
     handleMenuPointer(event) {

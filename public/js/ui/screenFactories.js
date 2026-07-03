@@ -33,6 +33,7 @@ export class ScreenFactories {
         return createSettingsUI({
             surface: this.surface,
             audio:   this.audio,
+            monitor: this.performanceMonitor,
             onBack:  () => {
                 this.settingsUI?.destroy();
                 this.settingsUI = null;

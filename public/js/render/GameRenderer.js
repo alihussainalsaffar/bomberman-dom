@@ -14,6 +14,9 @@ export class GameRenderer {
     render(time) {
         this.beginRender(this.config.backgroundColor);
         try {
+            if (!this.isMatchActive() && this.state !== 'gameover' && this.state !== 'complete') {
+                this.hidePowerUpBox();
+            }
             if (this.state === 'loading') {
                 this.drawCenteredText('LOADING GAME ...', 24, this.config.height / 2);
                 return;
@@ -315,6 +318,14 @@ export class GameRenderer {
     getHudNickname() {
         const nickname = this.multiplayer.getOwnNickname() || 'PLAYER';
         return nickname.length > 10 ? `${nickname.slice(0, 10)}` : nickname;
+    }
+
+    hidePowerUpBox() {
+        const bar = document.getElementById('powerup-bar');
+        if (!bar || !bar.classList.contains('active')) return;
+        bar.classList.remove('active');
+        delete bar.dataset.last;
+        this.requestViewportFit();
     }
 
     drawPowerUpBox(speedLevel) {

@@ -27,10 +27,12 @@ export class GameLoop {
         }
 
         if (this.state === 'settings') {
+            this.handleSettingsInput();
             return;
         }
 
         if (this.state === 'leaderboard') {
+            this.handleLeaderboardInput();
             return;
         }
 
@@ -40,6 +42,10 @@ export class GameLoop {
         }
 
         if (this.state === 'nickname' || this.state === 'lobby') {
+            // Escape backs out to the main menu
+            if (this.input.wasPressed(GAME_CONTROLS_CONFIG.pause)) {
+                this.quitMultiplayerToMenu();
+            }
             return;
         }
 
@@ -70,7 +76,7 @@ export class GameLoop {
         }
 
         if (this.state === 'complete') {
-            // GameWinUI owns the win screen and the PLAY AGAIN interaction.
+            // the win screen handles its own input
             return;
         }
 

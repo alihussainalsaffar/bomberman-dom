@@ -18,7 +18,7 @@ const CONTROL_LABELS = {
     menuSelect:  'MENU SELECT',
 };
 
-export function createSettingsUI({ surface, audio, onBack }) {
+export function createSettingsUI({ surface, audio, monitor, onBack }) {
     const overlay = document.createElement('div');
     overlay.id = 'settings-overlay';
     surface.appendChild(overlay);
@@ -33,10 +33,11 @@ export function createSettingsUI({ surface, audio, onBack }) {
         const s = store.getState();
         saveSettings(s);
         applyAudioSettings(audio, s);
+        monitor?.setVisible(s.perfOverlay);
     }
 
     const view = ({ state }) => {
-        const { musicVolume, sfxVolume, muted } = state;
+        const { musicVolume, sfxVolume, muted, perfOverlay } = state;
 
         return h('div', { className: 'st-wrap' }, [
             h('h1', { className: 'st-title' }, text('SETTINGS')),
@@ -72,6 +73,10 @@ export function createSettingsUI({ surface, audio, onBack }) {
                     className: `st-btn${muted ? ' st-muted' : ''}`,
                     onclick: () => commit({ muted: !muted }),
                 }, text(muted ? '🔇 UNMUTE' : '🔊 MUTE')),
+                h('button', {
+                    className: `st-btn${perfOverlay ? '' : ' st-muted'}`,
+                    onclick: () => commit({ perfOverlay: !perfOverlay }),
+                }, text(`PERFORMANCE OVERLAY: ${perfOverlay ? 'ON' : 'OFF'}`)),
             ]),
 
             h('div', { className: 'st-section' }, [

@@ -26,9 +26,11 @@ export class ViewportManager {
         const availableHeight = Math.max(1, window.innerHeight - reservedHeight);
         const scale = Math.min(1, availableWidth / baseWidth, availableHeight / baseHeight);
 
-        this.container.style.setProperty('--game-scale', String(scale));
-        this.container.style.setProperty('--game-fit-width', `${Math.ceil(baseWidth * scale)}px`);
-        this.container.style.setProperty('--game-fit-height', `${Math.ceil(baseHeight * scale)}px`);
+        // set on :root so the HUD bar and controls can use the same values
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--game-scale', String(scale));
+        rootStyle.setProperty('--game-fit-width', `${Math.ceil(baseWidth * scale)}px`);
+        rootStyle.setProperty('--game-fit-height', `${Math.ceil(baseHeight * scale)}px`);
     }
 
 }

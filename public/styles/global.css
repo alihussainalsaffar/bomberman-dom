@@ -72,7 +72,8 @@ button {
   justify-content: center;
   align-items: center;
   gap: 40px;
-  width: 1034px;
+  /* match the game container width so the HUD sits centered above it */
+  width: var(--game-fit-width, 1034px);
   max-width: calc(100vw - 32px);
   height: 32px;
   margin: 0 auto 6px;
@@ -97,7 +98,8 @@ button {
 
 #bomberman-container[data-multiplayer='playing'] {
   display: grid;
-  grid-template-columns: var(--game-fit-width, 1034px) 320px;
+  /* chat column can shrink on narrow viewports instead of overflowing */
+  grid-template-columns: var(--game-fit-width, 1034px) minmax(200px, 320px);
   gap: 16px;
   width: min(
     calc(var(--game-fit-width, 1034px) + 336px),
@@ -313,7 +315,8 @@ button {
 #bomberman-container[data-multiplayer='playing'] #multiplayer-ui {
   position: static;
   inset: auto;
-  width: 320px;
+  width: 100%;
+  min-width: 0;
   height: auto;
 }
 
@@ -335,7 +338,9 @@ button {
   position: absolute;
   left: 50%;
   top: 54%;
-  width: 440px;
+  width: min(440px, calc(100% - 16px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 24px;
   transform: translate(-50%, -42%);
@@ -447,11 +452,14 @@ button {
 
 .multiplayer-chat {
   display: grid;
+  /* lets the form and messages shrink instead of pushing past the panel */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
 .multiplayer-messages {
-  height: 116px;
+  /* scale the lobby chat with the screen instead of a fixed 116px */
+  height: clamp(96px, 22dvh, 220px);
   overflow-y: auto;
   border: 2px solid #ffffff;
   background: #111111;
@@ -518,8 +526,11 @@ button {
 .multiplayer-play-chat {
   position: static;
   display: grid;
+  /* keeps children inside the panel width */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  width: 320px;
+  width: 100%;
+  max-width: 320px;
   box-sizing: border-box;
   padding: 12px;
   border: 3px solid #bdbd16;
@@ -528,7 +539,8 @@ button {
 }
 
 .multiplayer-play-chat .multiplayer-messages {
-  height: 392px;
+  /* fill tall screens up to the classic 392px, shrink on short viewports */
+  height: clamp(180px, 48dvh, 392px);
 }
 
 #multiplayer-ui[data-state='nickname'] [data-panel='lobby'],
@@ -551,8 +563,12 @@ button {
   padding-top: 30px;
 }
 
-body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
-  transform: translateX(-168px);
+/* in multiplayer the play area is board + chat, so span the HUD across both */
+body:has(#bomberman-container[data-multiplayer='playing']) #powerup-bar {
+  width: min(
+    calc(var(--game-fit-width, 1034px) + 336px),
+    calc(100vw - 16px)
+  );
 }
 
 #performance-monitor {
@@ -582,7 +598,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   border-color: #f05454;
 }
 
-/* ── Main Menu Overlay (Member 4 – Task 1) ─────────────────────────── */
+/* Main menu overlay */
 #main-menu-overlay {
   position: absolute;
   inset: 0;
@@ -669,7 +685,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   letter-spacing: 1px;
 }
 
-/* ── Settings Overlay (Member 4 – Task 2) ──────────────────────────── */
+/* Settings overlay */
 #settings-overlay {
   position: absolute;
   inset: 0;
@@ -678,8 +694,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   overflow-y: auto;
 }
 
-/* .game-surface div { position: absolute } collapses all flex children.
-   Reset every div inside the overlay to normal flow. */
+/* undo the global .game-surface div absolute positioning */
 #settings-overlay div {
   position: static;
 }
@@ -826,7 +841,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   font-size: 16px;
 }
 
-/* ── Pause Menu Overlay (Member 4 – Task 3) ────────────────────────── */
+/* Pause menu overlay */
 #pause-menu-overlay {
   position: absolute;
   inset: 0;
@@ -836,7 +851,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   justify-content: center;
 }
 
-/* Reset .game-surface div { position: absolute } for all children */
+/* undo the global .game-surface div absolute positioning */
 #pause-menu-overlay div {
   position: static;
 }
@@ -913,7 +928,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   letter-spacing: 1px;
 }
 
-/* ── Game Over Overlay (Member 4 – Task 4) ─────────────────────────── */
+/* Game over overlay */
 #game-over-overlay {
   position: absolute;
   inset: 0;
@@ -924,7 +939,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   outline: none;
 }
 
-/* Reset .game-surface div { position: absolute } for all inner divs */
+/* undo the global .game-surface div absolute positioning */
 #game-over-overlay div {
   position: static;
 }
@@ -1009,7 +1024,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   letter-spacing: 1px;
 }
 
-/* ── Game Win Overlay (Member 4 – Task 5) ──────────────────────────── */
+/* Game win overlay */
 #game-win-overlay {
   position: absolute;
   inset: 0;
@@ -1020,7 +1035,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   outline: none;
 }
 
-/* Reset .game-surface div { position: absolute } for all inner divs */
+/* undo the global .game-surface div absolute positioning */
 #game-win-overlay div {
   position: static;
 }
@@ -1110,7 +1125,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   letter-spacing: 1px;
 }
 
-/* ── Leaderboard Overlay (Member 4 – Task 7) ───────────────────────── */
+/* Leaderboard overlay */
 #leaderboard-overlay {
   position: absolute;
   inset: 0;
@@ -1120,7 +1135,7 @@ body:has(#bomberman-container[data-multiplayer='playing']) #game-controls {
   overflow-y: auto;
 }
 
-/* Reset .game-surface div { position: absolute } for all inner divs */
+/* undo the global .game-surface div absolute positioning */
 #leaderboard-overlay div {
   position: static;
 }

@@ -12,8 +12,7 @@ export class SaveSystem {
             this.state = 'menu';
             return;
         }
-        // Multiplayer cleanup (same as startSoloGame minus the startNewGame call,
-        // which would reset stageIndex/score/lives and delete the save)
+        // clean up multiplayer without startNewGame, which would wipe the save
         this.mode = 'solo';
         this.multiplayerMode = 'multiplayer';
         this.multiplayerPlayers = [];
@@ -24,14 +23,13 @@ export class SaveSystem {
         this.stageAdvancePending = false;
         this.multiplayer.hide();
         this.multiplayer.disconnect();
-        // Restore saved progress
         this.stageIndex  = data.stageIndex  ?? 0;
         this.score       = data.score       ?? 0;
         this.lives       = data.lives       ?? this.config.startingLives;
         if (data.powerState) this.powerState = data.powerState;
         if (data.mapLayout)  this.mapLayout  = data.mapLayout;
         this.startStage(!!data.mapLayout);
-        // Restore timer after startStage resets it
+        // startStage resets the timer, so restore it after
         if (data.timeLeft > 0) this.timeLeft = data.timeLeft;
     }
 

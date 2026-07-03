@@ -56,9 +56,8 @@ export class AudioManager {
         audio.volume = this._muted ? 0 : this._musicVolume;
         this._music = audio;
         this._musicKey = key;
-        // Browsers block audio until the first user gesture. If this play is
-        // rejected (e.g. the main menu music on launch), resume it on the next
-        // interaction instead of silently giving up.
+        // browsers block autoplay before the first user gesture,
+        // so retry on the next interaction instead of giving up
         audio.play().catch(() => this._armAutoplayUnlock());
     }
 

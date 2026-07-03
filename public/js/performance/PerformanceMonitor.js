@@ -43,6 +43,11 @@ export class PerformanceMonitor {
         this._hud.hidden = !this._visible;
     }
 
+    setVisible(visible) {
+        this._visible = Boolean(visible);
+        this._hud.hidden = !this._visible;
+    }
+
     _observeLongTasks() {
         if (!('PerformanceObserver' in globalThis)) {
             return;

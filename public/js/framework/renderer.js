@@ -54,8 +54,7 @@ function setAttribute(element, key, value) {
     return;
   }
 
-  // Event props (onClick, onPointerdown, onSubmit, …) are handled by the
-  // framework's event system (native on* properties, no addEventListener).
+  // on* props go through the framework event system
   if (key.startsWith('on')) {
     const eventType = key.slice(2).toLowerCase();
     if (typeof value === 'function') {
