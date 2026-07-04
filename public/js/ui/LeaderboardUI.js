@@ -1,4 +1,4 @@
-import { h, text } from '../framework/dom.js';
+import { createElement, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 import { bindEvent } from '../framework/events.js';
@@ -43,30 +43,30 @@ export function createLeaderboardUI({ surface, onBack }) {
         const { entries } = state;
 
         const body = entries.length === 0
-            ? h('p', { className: 'lb-empty' }, text('NO SCORES YET'))
-            : h('div', { className: 'lb-table' }, [
-                h('div', { className: 'lb-row lb-head' }, [
-                    h('span', { className: 'lb-rank' }, text('RANK')),
-                    h('span', { className: 'lb-name' }, text('NAME')),
-                    h('span', { className: 'lb-score' }, text('SCORE')),
-                    h('span', { className: 'lb-date' }, text('DATE')),
+            ? createElement('p', { className: 'lb-empty' }, text('NO SCORES YET'))
+            : createElement('div', { className: 'lb-table' }, [
+                createElement('div', { className: 'lb-row lb-head' }, [
+                    createElement('span', { className: 'lb-rank' }, text('RANK')),
+                    createElement('span', { className: 'lb-name' }, text('NAME')),
+                    createElement('span', { className: 'lb-score' }, text('SCORE')),
+                    createElement('span', { className: 'lb-date' }, text('DATE')),
                 ]),
                 ...entries.map((entry, index) =>
-                    h('div', { className: `lb-row${index === 0 ? ' lb-first' : ''}` }, [
-                        h('span', { className: 'lb-rank' }, text(String(index + 1))),
-                        h('span', { className: 'lb-name' }, text(String(entry.name ?? '—'))),
-                        h('span', { className: 'lb-score' }, text(String(entry.score ?? 0))),
-                        h('span', { className: 'lb-date' }, text(String(entry.date ?? '—'))),
+                    createElement('div', { className: `lb-row${index === 0 ? ' lb-first' : ''}` }, [
+                        createElement('span', { className: 'lb-rank' }, text(String(index + 1))),
+                        createElement('span', { className: 'lb-name' }, text(String(entry.name ?? '—'))),
+                        createElement('span', { className: 'lb-score' }, text(String(entry.score ?? 0))),
+                        createElement('span', { className: 'lb-date' }, text(String(entry.date ?? '—'))),
                     ])
                 ),
             ]);
 
-        return h('div', { className: 'lb-wrap' }, [
-            h('h1', { className: 'lb-title' }, text('LEADERBOARD')),
+        return createElement('div', { className: 'lb-wrap' }, [
+            createElement('h1', { className: 'lb-title' }, text('LEADERBOARD')),
             body,
-            h('div', { className: 'lb-buttons' }, [
-                h('button', { className: 'lb-btn lb-clear', onclick: clearBoard }, text('CLEAR')),
-                h('button', { className: 'lb-btn lb-back', onclick: onBack }, text('← BACK')),
+            createElement('div', { className: 'lb-buttons' }, [
+                createElement('button', { className: 'lb-btn lb-clear', onclick: clearBoard }, text('CLEAR')),
+                createElement('button', { className: 'lb-btn lb-back', onclick: onBack }, text('← BACK')),
             ]),
         ]);
     };

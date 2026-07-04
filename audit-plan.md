@@ -6,10 +6,24 @@ Practical preparation guide for the Bomberman-DOM audit / presentation.
 
 **Repo-wide facts every member must know (auditors will spot-check anyone):**
 - Rendering is **100% DOM** — `<div>` / `<img>` elements, no `<canvas>`, no WebGL (grep proves it).
-- The UI is built on **our own framework** in `public/js/framework/` (no React/Vue) — `h`, `text`, `createApp`, `createStore`, `createRouter`, `bindEvent`.
+- The UI is built on **our own framework** in `public/js/framework/` (no React/Vue) — `createElement`, `text`, `createApp`, `createStore`, `createRouter`, `bindEvent`. The node builder was renamed from `h` to `createElement` for clarity.
 - The framework's **event system does not use `addEventListener`** — handlers are bound via native `on*` element properties in `events.js` (mini-framework requirement).
-- One `requestAnimationFrame` loop (`main.js` → `loop()` → `update()` → `render()`); never `setInterval`/`setTimeout` for the game tick.
+- One `requestAnimationFrame` loop (`app/gameLoop.js` → `loop()` → `update()` → `render()`); never `setInterval`/`setTimeout` for the game tick. `main.js` is now just the entry point re-exporting from `app/bootstrap.js`.
 - Multiplayer is **2–4 players** over WebSockets (`server.js`), lobby wait **20s** + countdown **10s**.
+
+---
+
+## Current Status
+
+**Completed:** all core requirements (DOM rendering, own framework, 60fps loop, 2–4 player lobby with 20s/10s counters, chat, lives, the three power-ups, corner spawns, seeded shared maps) plus the bonuses: solo mode with 5 stages, co-op team and 2v2 lobby flows, save/continue, settings with persistence (volume, mute, performance overlay toggle), leaderboard, pause/game-over/win screens, Escape navigation everywhere, responsive layout (fluid lobby card, viewport-scaled chat column so the board always keeps the majority of the space, HUD bar centered above the play area), and a store-driven power-up HUD bar.
+
+**Remaining (optional bonuses only):** extra power-up types (push/pass/detonator/1-up), power-up drop on death, team-level win conditions for 2v2, ghost mode.
+
+**Recent architecture decisions:**
+- `main.js` was split into `app/` modules (game class core, loop, lifecycle, viewport, map factory) composed with `applyMixin` — same shared `this`, smaller files.
+- The framework's `h` helper is now `createElement`; every call site was updated and no `h` references remain.
+- The HUD power-up bar moved from raw `innerHTML` writes to a framework component (`ui/PowerUpBar.js`) driven by a `createStore`.
+- The chat sidebar width is a CSS variable `--chat-col: clamp(180px, 24vw, 320px)` shared by the grid, the container width and the HUD bar so they stay aligned at every window size.
 
 ---
 
@@ -29,7 +43,7 @@ Practical preparation guide for the Bomberman-DOM audit / presentation.
 ### Files to Study
 1. `public/js/render/GameRenderer.js` (the render loop: `render`, `beginRender`, `commitRender`, `renderGame`, `ensureStaticLayer`, `ensureMapDynamicLayer`, `invalidateStaticLayer`, `invalidateMapDynamicLayer`, `drawCellBase`, `drawSoftWalls`)
 2. `public/js/game/EffectsState.js` (soft-wall destruction state + fade, `scheduleRafAction` / `runScheduledActions`)
-3. `public/js/main.js` (constructor render setup: `staticLayerNode` / `mapDynamicLayerNode`, `createMapLayout`, `requestViewportFit`, `fitSurfaceToViewport`, `loop`)
+3. `public/js/app/VanillaBombermanGame.js` (constructor render setup: `staticLayerNode` / `mapDynamicLayerNode`), `app/gameLoop.js` (`loop`), `app/viewport.js` (`requestViewportFit`, `fitSurfaceToViewport`), `app/mapFactory.js` (`createMapLayout`)
 4. `public/js/performance/PerformanceMonitor.js` (FPS / frame-time HUD, F3 toggle)
 5. `public/styles/global.css` (static/dynamic layer classes, board sizing)
 6. `public/js/framework/renderer.js` (how `patch()` diffs so only changed nodes touch the DOM)
@@ -143,13 +157,15 @@ Practical preparation guide for the Bomberman-DOM audit / presentation.
 10. `25bfd5d` / PR #23 — persist player settings across sessions
 11. `3e489d0` / PR #24 — fix main-menu music autoplay + add `C` continue shortcut
 12. `0cd3add` / PR #25 — replace framework event system with on-property binding (no `addEventListener`)
+13. `b293d98` / PR #27 — chat panel overflow fix, responsive multiplayer UI, Escape navigation, HUD bar centering, performance overlay toggle, comment cleanup
+14. current branch — lobby card containment, viewport-scaled chat column, power-up bar as a framework component, `h` → `createElement` rename, docs refresh
 
 ### Files to Study
-1. `public/js/ui/MainMenuUI.js`, `SettingsUI.js`, `PauseMenuUI.js`, `GameOverUI.js`, `GameWinUI.js`, `LeaderboardUI.js` (each a standalone `createApp` + `createStore` component)
+1. `public/js/ui/MainMenuUI.js`, `SettingsUI.js`, `PauseMenuUI.js`, `GameOverUI.js`, `GameWinUI.js`, `LeaderboardUI.js`, `PowerUpBar.js` (each a standalone `createApp` + `createStore` component)
 2. `public/js/net/MultiplayerClient.js` (nickname entry, lobby, chat rendering + polish, disconnect handling)
 3. `public/js/config/SettingsStore.js` + `public/js/audio/AudioManager.js` (persistent settings wired to audio)
 4. `public/js/framework/events.js`, `renderer.js`, `index.js` (the on-property event system + integration)
-5. `public/js/main.js` (menu state machine, `_createMainMenu` / `_createSettingsUI` / … factories, `loadSavedGame`, `applyStoredAudioSettings`) and `public/js/game/FlowControl.js` (`handleMenuInput`, pause flow)
+5. `public/js/ui/screenFactories.js` (`_createMainMenu` / `_createSettingsUI` / … factories), `public/js/systems/saveSystem.js` (`loadSavedGame`), `public/js/app/gameLoop.js` (menu/settings/leaderboard state handling) and `public/js/game/FlowControl.js` (`handleMenuInput`, Escape navigation, pause flow)
 
 ### Topics to Explain During the Audit
 1. **Main responsibility:** every menu/overlay as a standalone framework component (mounts/unmounts as DOM, zero cost during gameplay), the settings/leaderboard/chat systems, and the framework's event-system integration.

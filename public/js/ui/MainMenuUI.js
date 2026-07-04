@@ -1,4 +1,4 @@
-import { h, text } from '../framework/dom.js';
+import { createElement, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 
@@ -41,7 +41,7 @@ export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCo
     function renderBtn(btn, index, selected) {
         const dis = isDisabled(btn);
         const sel = !dis && index === selected;
-        return h('button', {
+        return createElement('button', {
             className: `mm-btn${sel ? ' selected' : ''}${dis ? ' disabled' : ''}`,
             onclick: dis ? null : () => activate(btn.id),
         }, text(btn.label));
@@ -50,17 +50,17 @@ export function createMainMenuUI({ surface, hasSave, onSolo, onMultiplayer, onCo
     const view = ({ state }) => {
         const { selected, screen } = state;
         const buttons = screen === 'main' ? MAIN_BUTTONS : MODE_BUTTONS;
-        return h('div', { className: 'mm-wrap' }, [
-            h('img', {
+        return createElement('div', { className: 'mm-wrap' }, [
+            createElement('img', {
                 className: 'mm-title-img',
                 src: '/game/images/menu-title.png',
                 alt: 'Bomberman',
             }),
-            screen === 'mode' && h('p', { className: 'mm-subtitle' }, text('SELECT MODE')),
-            h('div', { className: 'mm-buttons' },
+            screen === 'mode' && createElement('p', { className: 'mm-subtitle' }, text('SELECT MODE')),
+            createElement('div', { className: 'mm-buttons' },
                 buttons.map((btn, i) => renderBtn(btn, i, selected))
             ),
-            h('p', { className: 'mm-hint' }, text('↑ ↓  NAVIGATE   ·   ENTER  SELECT')),
+            createElement('p', { className: 'mm-hint' }, text('↑ ↓  NAVIGATE   ·   ENTER  SELECT')),
         ]);
     };
 

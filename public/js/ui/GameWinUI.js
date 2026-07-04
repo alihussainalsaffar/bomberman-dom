@@ -1,4 +1,4 @@
-import { h, text } from '../framework/dom.js';
+import { createElement, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 import { bindEvent } from '../framework/events.js';
@@ -40,15 +40,15 @@ export function createGameWinUI({ surface, winnerName, score, onPlayAgain }) {
     const store = createStore({ winnerName: name, score });
 
     const view = ({ state }) =>
-        h('div', { className: 'gw-dimmer' }, [
-            h('div', { className: 'gw-panel' }, [
-                h('h1', { className: 'gw-title' }, text('YOU WIN')),
-                h('p', { className: 'gw-winner' }, text(`WINNER: ${state.winnerName}`)),
-                h('p', { className: 'gw-score' }, text(`SCORE: ${state.score}`)),
-                h('div', { className: 'gw-buttons' }, [
-                    h('button', { className: 'gw-btn gw-again', onclick: onPlayAgain }, text('PLAY AGAIN')),
+        createElement('div', { className: 'gw-dimmer' }, [
+            createElement('div', { className: 'gw-panel' }, [
+                createElement('h1', { className: 'gw-title' }, text('YOU WIN')),
+                createElement('p', { className: 'gw-winner' }, text(`WINNER: ${state.winnerName}`)),
+                createElement('p', { className: 'gw-score' }, text(`SCORE: ${state.score}`)),
+                createElement('div', { className: 'gw-buttons' }, [
+                    createElement('button', { className: 'gw-btn gw-again', onclick: onPlayAgain }, text('PLAY AGAIN')),
                 ]),
-                h('p', { className: 'gw-hint' }, text('ENTER  PLAY AGAIN')),
+                createElement('p', { className: 'gw-hint' }, text('ENTER  PLAY AGAIN')),
             ]),
         ]);
 

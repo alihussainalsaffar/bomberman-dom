@@ -1,4 +1,4 @@
-export { h, text } from './dom.js';
+export { createElement, text } from './dom.js';
 export { createApp } from './renderer.js';
 export { bindEvent } from './events.js';
 export { createStore } from './store.js';

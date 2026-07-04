@@ -7,7 +7,7 @@ export function text(value) {
   };
 }
 
-export function h(tag, props = {}, ...children) {
+export function createElement(tag, props = {}, ...children) {
   const flatChildren = children
     .flat(Infinity)
     .filter((child) => child !== null && child !== undefined && child !== false);

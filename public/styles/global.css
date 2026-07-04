@@ -90,19 +90,31 @@ button {
   display: flex;
 }
 
+.powerup-bar-items {
+  display: flex;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
 #bomberman-container {
   position: relative;
   width: var(--game-fit-width, 1034px);
   height: var(--game-fit-height, 590px);
 }
 
+:root {
+  /* chat sidebar scales with the window so the board keeps most of the space */
+  --chat-col: clamp(180px, 24vw, 320px);
+}
+
 #bomberman-container[data-multiplayer='playing'] {
   display: grid;
-  /* chat column can shrink on narrow viewports instead of overflowing */
-  grid-template-columns: var(--game-fit-width, 1034px) minmax(200px, 320px);
+  grid-template-columns: var(--game-fit-width, 1034px) var(--chat-col);
   gap: 16px;
   width: min(
-    calc(var(--game-fit-width, 1034px) + 336px),
+    calc(var(--game-fit-width, 1034px) + var(--chat-col) + 16px),
     calc(100vw - 16px)
   );
   height: var(--game-fit-height, 590px);
@@ -337,20 +349,17 @@ button {
 .multiplayer-card {
   position: absolute;
   left: 50%;
-  top: 54%;
+  top: 50%;
   width: min(440px, calc(100% - 16px));
-  max-height: calc(100dvh - 24px);
+  /* stay inside the game container, scroll internally if needed */
+  max-height: calc(100% - 16px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 24px;
-  transform: translate(-50%, -42%);
+  transform: translate(-50%, -50%);
   border: 4px solid #bdbd16;
   background: #000000;
   box-shadow: 0 0 0 2px #ffffff inset;
-}
-
-#multiplayer-ui[data-state='lobby'] .multiplayer-card {
-  top: 60%;
 }
 
 .multiplayer-card h2 {
@@ -566,7 +575,7 @@ button {
 /* in multiplayer the play area is board + chat, so span the HUD across both */
 body:has(#bomberman-container[data-multiplayer='playing']) #powerup-bar {
   width: min(
-    calc(var(--game-fit-width, 1034px) + 336px),
+    calc(var(--game-fit-width, 1034px) + var(--chat-col) + 16px),
     calc(100vw - 16px)
   );
 }

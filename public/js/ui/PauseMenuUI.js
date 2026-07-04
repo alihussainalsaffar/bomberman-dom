@@ -1,4 +1,4 @@
-import { h, text } from '../framework/dom.js';
+import { createElement, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 
@@ -25,18 +25,18 @@ export function createPauseMenuUI({ surface, onResume, onRestartStage, onSetting
 
     const view = ({ state }) => {
         const { selected } = state;
-        return h('div', { className: 'pm-dimmer' }, [
-            h('div', { className: 'pm-panel' }, [
-                h('h2', { className: 'pm-title' }, text('PAUSED')),
-                h('div', { className: 'pm-buttons' },
+        return createElement('div', { className: 'pm-dimmer' }, [
+            createElement('div', { className: 'pm-panel' }, [
+                createElement('h2', { className: 'pm-title' }, text('PAUSED')),
+                createElement('div', { className: 'pm-buttons' },
                     BUTTONS.map((btn, i) =>
-                        h('button', {
+                        createElement('button', {
                             className: `pm-btn${i === selected ? ' selected' : ''}`,
                             onclick: () => dispatch(btn.id),
                         }, text(btn.label))
                     )
                 ),
-                h('p', { className: 'pm-hint' }, text('↑ ↓  NAVIGATE   ·   ENTER  SELECT')),
+                createElement('p', { className: 'pm-hint' }, text('↑ ↓  NAVIGATE   ·   ENTER  SELECT')),
             ]),
         ]);
     };

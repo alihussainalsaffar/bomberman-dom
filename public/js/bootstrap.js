@@ -1,4 +1,4 @@
-import { createApp, createRouter, createStore, h } from './framework/index.js';
+import { createApp, createRouter, createStore, createElement } from './framework/index.js';
 import { startBombermanGame } from './main.js';
 
 const controls = [
@@ -44,21 +44,21 @@ function closeControls(routerInstance) {
 
 function ControlsDialog({ isOpen, router: routerInstance }) {
   return [
-    isOpen ? h('div', {
+    isOpen ? createElement('div', {
       className: 'dialog-backdrop',
       onClick: () => closeControls(routerInstance)
     }) : null,
-    h(
+    createElement(
       'dialog',
       {
         id: 'controls-modal',
         open: isOpen,
         'aria-modal': isOpen ? 'true' : null
       },
-      h(
+      createElement(
         'form',
         { className: 'btn-close' },
-        h(
+        createElement(
           'button',
           {
             type: 'button',
@@ -68,19 +68,19 @@ function ControlsDialog({ isOpen, router: routerInstance }) {
           'x'
         )
       ),
-      h(
+      createElement(
         'div',
         { className: 'dialog-body' },
-        controls.map((control) => h(
+        controls.map((control) => createElement(
           'section',
           {},
-          h('img', {
+          createElement('img', {
             src: control.image,
             width: control.width,
             height: control.height,
             alt: control.alt
           }),
-          h('p', {}, control.label)
+          createElement('p', {}, control.label)
         ))
       )
     )
@@ -90,18 +90,18 @@ function ControlsDialog({ isOpen, router: routerInstance }) {
 function AppShell({ state, route, router: routerInstance }) {
   const controlsOpen = route?.view === 'controls';
 
-  return h(
+  return createElement(
     'main',
     {
       className: 'app-shell',
       'data-ready': state.ready ? 'true' : 'false'
     },
-    h('div', { id: 'powerup-bar' }),
-    h('div', { id: 'bomberman-container' }),
-    h(
+    createElement('div', { id: 'powerup-bar' }),
+    createElement('div', { id: 'bomberman-container' }),
+    createElement(
       'div',
       { id: 'game-controls' },
-      h(
+      createElement(
         'button',
         {
           id: 'open-controls',

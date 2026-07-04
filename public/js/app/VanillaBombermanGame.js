@@ -1,7 +1,7 @@
 import { GAME_CONTROLS_CONFIG } from '../config/GameRuntimeConfig.js';
 import { IMAGE_SOURCES } from '../config/constants.js';
 import { applyStoredAudioSettings } from '../config/SettingsStore.js';
-import { createApp, createStore, h } from '../framework/index.js';
+import { createApp, createStore, createElement } from '../framework/index.js';
 import { InputController } from '../input/InputController.js';
 import { MultiplayerClient } from '../net/MultiplayerClient.js';
 import { AudioManager } from '../audio/AudioManager.js';
@@ -41,11 +41,11 @@ class VanillaBombermanGame {
         this.container.appendChild(this.surface);
         this.renderNodes = [];
         this.committedRenderNodes = [];
-        this.emptyStaticLayerNode = h('div', {
+        this.emptyStaticLayerNode = createElement('div', {
             className: 'game-static-layer',
             'aria-hidden': 'true'
         });
-        this.emptyMapDynamicLayerNode = h('div', {
+        this.emptyMapDynamicLayerNode = createElement('div', {
             className: 'game-map-dynamic-layer',
             'aria-hidden': 'true'
         });
@@ -63,7 +63,7 @@ class VanillaBombermanGame {
         this.renderApp = createApp({
             root: this.surface,
             store: this.renderStore,
-            view: () => h(
+            view: () => createElement(
                 'div',
                 {
                     className: 'game-render-layer',
@@ -72,7 +72,7 @@ class VanillaBombermanGame {
                 [
                     this.renderUsesStaticLayer ? this.staticLayerNode : this.emptyStaticLayerNode,
                     this.renderUsesStaticLayer ? this.mapDynamicLayerNode : this.emptyMapDynamicLayerNode,
-                    h('div', { className: 'game-dynamic-layer' }, this.committedRenderNodes)
+                    createElement('div', { className: 'game-dynamic-layer' }, this.committedRenderNodes)
                 ]
             )
         });
@@ -124,6 +124,7 @@ class VanillaBombermanGame {
         this.pauseMenuUI = null;
         this.gameOverUI = null;
         this.gameWinUI = null;
+        this.powerUpBar = null;
         this.winnerName = '';
         this.leaderboardUI = null;
         window.addEventListener('resize', this.onViewportResize);

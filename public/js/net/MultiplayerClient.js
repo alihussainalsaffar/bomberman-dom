@@ -1,4 +1,4 @@
-import { createApp, createStore, h } from '../framework/index.js';
+import { createApp, createStore, createElement } from '../framework/index.js';
 
 function formatChatTime(date = new Date()) {
     const hh = String(date.getHours()).padStart(2, '0');
@@ -38,7 +38,7 @@ export class MultiplayerClient {
     }
 
     view() {
-        return h(
+        return createElement(
             'div',
             { className: 'multiplayer-ui-frame' },
             this.renderNicknamePanel(),
@@ -48,54 +48,54 @@ export class MultiplayerClient {
     }
 
     renderNicknamePanel() {
-        return h(
+        return createElement(
             'div',
             { className: 'multiplayer-card', 'data-panel': 'nickname' },
-            h('h2', {}, 'ENTER NICKNAME'),
-            h(
+            createElement('h2', {}, 'ENTER NICKNAME'),
+            createElement(
                 'form',
                 {
                     'data-role': 'nickname-form',
                     className: 'multiplayer-form',
                     onSubmit: (event) => this.handleNicknameSubmit(event)
                 },
-                h('input', {
+                createElement('input', {
                     'data-role': 'nickname-input',
                     maxlength: '16',
                     autocomplete: 'off',
                     placeholder: 'NICKNAME'
                 }),
-                h('button', { type: 'submit' }, 'JOIN')
+                createElement('button', { type: 'submit' }, 'JOIN')
             ),
-            h('p', { 'data-role': 'status' }, this.statusMessage)
+            createElement('p', { 'data-role': 'status' }, this.statusMessage)
         );
     }
 
     renderLobbyPanel() {
-        return h(
+        return createElement(
             'div',
             { className: 'multiplayer-card', 'data-panel': 'lobby' },
-            h(
+            createElement(
                 'div',
                 { className: 'multiplayer-row' },
-                h('strong', { 'data-role': 'counter' }, `${this.players.length} / ${this.maxPlayers}`)
+                createElement('strong', { 'data-role': 'counter' }, `${this.players.length} / ${this.maxPlayers}`)
             ),
-            h('p', { 'data-role': 'lobby-status' }, this.lobbyStatusMessage || this.statusMessage),
-            h(
+            createElement('p', { 'data-role': 'lobby-status' }, this.lobbyStatusMessage || this.statusMessage),
+            createElement(
                 'ul',
                 { 'data-role': 'player-list' },
                 this.players.map((player) => {
                     const teamLabel = this.gameMode === '2v2' && Number.isFinite(player.teamIndex)
                         ? `T${player.teamIndex + 1} - `
                         : '';
-                    return h(
+                    return createElement(
                         'li',
                         { 'data-self': player.id === this.playerId ? 'true' : null },
                         `${teamLabel}${player.nickname} - ${player.lives} LIVES`
                     );
                 })
             ),
-            h(
+            createElement(
                 'div',
                 { className: 'multiplayer-chat' },
                 this.renderMessageList(),
@@ -105,14 +105,14 @@ export class MultiplayerClient {
     }
 
     renderPlayingChat() {
-        return h(
+        return createElement(
             'div',
             { className: 'multiplayer-play-chat', 'data-panel': 'playing' },
-            h(
+            createElement(
                 'div',
                 { className: 'multiplayer-row' },
-                h('strong', {}, 'CHAT'),
-                h('span', { 'data-role': 'playing-counter' }, `${this.players.length} / ${this.maxPlayers}`)
+                createElement('strong', {}, 'CHAT'),
+                createElement('span', { 'data-role': 'playing-counter' }, `${this.players.length} / ${this.maxPlayers}`)
             ),
             this.renderMessageList(),
             this.renderChatForm('MESSAGE')
@@ -120,7 +120,7 @@ export class MultiplayerClient {
     }
 
     renderMessageList() {
-        return h(
+        return createElement(
             'div',
             { 'data-role': 'messages', className: 'multiplayer-messages' },
             this.messages.map((message) => {
@@ -129,32 +129,32 @@ export class MultiplayerClient {
                 const className = message.system
                     ? 'multiplayer-message system'
                     : (isOwnMessage ? 'multiplayer-message own' : 'multiplayer-message');
-                return h(
+                return createElement(
                     'div',
                     { className },
-                    h('strong', {}, `${isOwnMessage ? 'ME' : message.nickname}: `),
-                    h('span', {}, message.text),
-                    message.time ? h('span', { className: 'msg-time' }, message.time) : null
+                    createElement('strong', {}, `${isOwnMessage ? 'ME' : message.nickname}: `),
+                    createElement('span', {}, message.text),
+                    message.time ? createElement('span', { className: 'msg-time' }, message.time) : null
                 );
             })
         );
     }
 
     renderChatForm(placeholder) {
-        return h(
+        return createElement(
             'form',
             {
                 'data-role': 'chat-form',
                 className: 'multiplayer-form',
                 onSubmit: (event) => this.handleChatSubmit(event)
             },
-            h('input', {
+            createElement('input', {
                 'data-role': 'chat-input',
                 maxlength: '180',
                 autocomplete: 'off',
                 placeholder
             }),
-            h('button', { type: 'submit' }, 'SEND')
+            createElement('button', { type: 'submit' }, 'SEND')
         );
     }
 

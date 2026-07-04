@@ -1,4 +1,4 @@
-import { h, text } from '../framework/dom.js';
+import { createElement, text } from '../framework/dom.js';
 import { createApp } from '../framework/renderer.js';
 import { createStore } from '../framework/store.js';
 import { bindEvent } from '../framework/events.js';
@@ -17,15 +17,15 @@ export function createGameOverUI({ surface, score, onRestart, onMainMenu }) {
     const store = createStore({ score });
 
     const view = ({ state }) =>
-        h('div', { className: 'go-dimmer' }, [
-            h('div', { className: 'go-panel' }, [
-                h('h1', { className: 'go-title' }, text('GAME OVER')),
-                h('p', { className: 'go-score' }, text(`SCORE: ${state.score}`)),
-                h('div', { className: 'go-buttons' }, [
-                    h('button', { className: 'go-btn go-restart', onclick: onRestart }, text('RESTART')),
-                    h('button', { className: 'go-btn go-menu', onclick: onMainMenu }, text('MAIN MENU')),
+        createElement('div', { className: 'go-dimmer' }, [
+            createElement('div', { className: 'go-panel' }, [
+                createElement('h1', { className: 'go-title' }, text('GAME OVER')),
+                createElement('p', { className: 'go-score' }, text(`SCORE: ${state.score}`)),
+                createElement('div', { className: 'go-buttons' }, [
+                    createElement('button', { className: 'go-btn go-restart', onclick: onRestart }, text('RESTART')),
+                    createElement('button', { className: 'go-btn go-menu', onclick: onMainMenu }, text('MAIN MENU')),
                 ]),
-                h('p', { className: 'go-hint' }, text('ENTER  RESTART')),
+                createElement('p', { className: 'go-hint' }, text('ENTER  RESTART')),
             ]),
         ]);
 

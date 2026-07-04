@@ -8,7 +8,8 @@ import {
   getPowerUpAssetKey
 } from '../config/constants.js';
 import { POWER_UP_REGISTRY } from '../config/GameRuntimeConfig.js';
-import { h } from '../framework/index.js';
+import { createElement } from '../framework/index.js';
+import { createPowerUpBar } from '../ui/PowerUpBar.js';
 
 export class GameRenderer {
     render(time) {
@@ -60,7 +61,8 @@ export class GameRenderer {
                 return;
             }
             if (this.state === 'lobby') {
-                this.renderMultiplayerBackdrop('WAITING ROOM');
+                // the lobby card fills the screen, so skip the backdrop art
+                this.beginRender('#000000');
                 return;
             }
             this.renderGame(time);
@@ -134,8 +136,9 @@ export class GameRenderer {
 
     renderMultiplayerBackdrop(titleText) {
         this.beginRender('#000000');
-        this.drawTitle(72, 116);
-        this.drawCenteredText(titleText, 26, 205);
+        // high enough that the centered nickname card never covers it
+        this.drawTitle(40, 84);
+        this.drawCenteredText(titleText, 26, 160);
     }
 
     drawTitle(y, fallbackY) {
@@ -237,7 +240,7 @@ export class GameRenderer {
         }
 
         this.renderNodes = dynamicNodes;
-        this.staticLayerNode = h('div', {
+        this.staticLayerNode = createElement('div', {
             className: 'game-static-layer',
             'aria-hidden': 'true'
         }, staticNodes);
@@ -257,7 +260,7 @@ export class GameRenderer {
         this.drawHiddenItems();
 
         this.renderNodes = frameNodes;
-        this.mapDynamicLayerNode = h('div', {
+        this.mapDynamicLayerNode = createElement('div', {
             className: 'game-map-dynamic-layer',
             'aria-hidden': 'true'
         }, mapNodes);
@@ -320,26 +323,28 @@ export class GameRenderer {
         return nickname.length > 10 ? `${nickname.slice(0, 10)}` : nickname;
     }
 
+    _getPowerUpBar() {
+        if (!this.powerUpBar) {
+            const root = document.getElementById('powerup-bar');
+            if (!root) return null;
+            this.powerUpBar = createPowerUpBar({
+                root,
+                onToggle: () => this.requestViewportFit(),
+            });
+        }
+        return this.powerUpBar;
+    }
+
     hidePowerUpBox() {
-        const bar = document.getElementById('powerup-bar');
-        if (!bar || !bar.classList.contains('active')) return;
-        bar.classList.remove('active');
-        delete bar.dataset.last;
-        this.requestViewportFit();
+        this._getPowerUpBar()?.hide();
     }
 
     drawPowerUpBox(speedLevel) {
-        const bar = document.getElementById('powerup-bar');
-        if (!bar) return;
-        const next = `BOMBS ${this.powerState.maxBombs}x|FLAMES ${this.powerState.flameLength}x|SPEED ${speedLevel}x`;
-        if (bar.dataset.last === next) return;
-        const wasActive = bar.classList.contains('active');
-        bar.dataset.last = next;
-        bar.innerHTML = next.split('|').map(s => `<span>${s}</span>`).join('');
-        bar.classList.add('active');
-        if (!wasActive) {
-            this.requestViewportFit();
-        }
+        this._getPowerUpBar()?.show([
+            `BOMBS ${this.powerState.maxBombs}x`,
+            `FLAMES ${this.powerState.flameLength}x`,
+            `SPEED ${speedLevel}x`,
+        ]);
     }
 
     getSpeedLevel() {
@@ -566,7 +571,7 @@ export class GameRenderer {
                     ? this.getPlayerSuitColor(player.spawnIndex ?? this.multiplayer.getOwnSpawnIndex())
                     : '');
             if (color) {
-                wrapper.children.push(h('div', {
+                wrapper.children.push(createElement('div', {
                     className: 'player-tint',
                     style: { backgroundColor: color }
                 }));
@@ -670,7 +675,7 @@ export class GameRenderer {
 
     addNode(className, style = {}, text = null, children = []) {
         const nodeChildren = text !== null ? [text, ...children] : children;
-        const node = h(
+        const node = createElement(
             'div',
             {
                 className,
@@ -683,7 +688,7 @@ export class GameRenderer {
     }
 
     addImage(image, x, y, width, height, className) {
-        const node = h('img', {
+        const node = createElement('img', {
             className: className || 'game-image',
             src: image.src,
             alt: '',
@@ -765,7 +770,7 @@ export class GameRenderer {
     createSpriteFrameNode(image, frameData, frame, width, height) {
         const scaleX = width / frameData.width;
         const scaleY = height / frameData.height;
-        return h('div', {
+        return createElement('div', {
             className: 'sprite-frame',
             style: {
                 backgroundImage: `url("${image.src}")`,
