@@ -39,6 +39,7 @@ export const IMAGE_SOURCES = {
     playerDown:  '/game/sprites/player/walking_down.png',
     playerUp:    '/game/sprites/player/walking_up.png',
     playerDeath: '/game/sprites/player/killing.png',
+    ghost: '/game/sprites/player/ghost.svg',
     bomb: '/game/sprites/bomb/bomb.png',
     door: '/game/images/door.png',
     ...Object.fromEntries(Object.values(POWER_UP_REGISTRY).map((powerUp) => [

@@ -110,7 +110,8 @@ export class GameLoop {
         if (this.input.wasPressed(GAME_CONTROLS_CONFIG.putBomb)) {
             this.placeBomb();
         }
-        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.explodeBomb)) {
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.explodeBomb) &&
+            this.powerState.detonator && !this.player?.ghost) {
             const toExplode = this.bombs.filter((b) => this.isOwnBomb(b));
             for (const bomb of toExplode) {
                 if (this.mode === 'multiplayer' && bomb.id) {
@@ -130,6 +131,7 @@ export class GameLoop {
             return;
         }
 
+        this.updateAbilityTimers(dt);
         this.updatePlayer(dt);
         this.sendMultiplayerPlayerState(time);
         this.updateBombs(dt);

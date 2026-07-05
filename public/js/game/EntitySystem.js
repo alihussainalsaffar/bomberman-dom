@@ -49,8 +49,18 @@ export class EntitySystem {
         } else {
             this.audio.resetWalk();
         }
-        this.moveCircle(this.player, dx * this.player.speed * dt, 0, false);
-        this.moveCircle(this.player, 0, dy * this.player.speed * dt, false);
+        const ghost = Boolean(this.player.ghost);
+        const passBlocks = ghost || Boolean(this.powerState.blockPass);
+        const passBombs = ghost || Boolean(this.powerState.bombPass);
+        this.moveCircle(this.player, dx * this.player.speed * dt, 0, passBlocks, passBombs);
+        this.moveCircle(this.player, 0, dy * this.player.speed * dt, passBlocks, passBombs);
+        if (ghost) {
+            this.updateGhost();
+            return;
+        }
+        if (this.powerState.bombPush && this.player.moving) {
+            this.tryPushBomb();
+        }
         for (const bomb of this.bombs) {
             if (bomb.ignorePlayer && !this.entityTouchesCell(this.player, bomb)) {
                 bomb.ignorePlayer = false;
@@ -195,19 +205,19 @@ export class EntitySystem {
         this.checkEnemyPlayerCollision();
     }
 
-    moveCircle(entity, dx, dy, ignoreSoftWalls) {
+    moveCircle(entity, dx, dy, ignoreSoftWalls, ignoreBombs = ignoreSoftWalls) {
         if (dx === 0 && dy === 0) {
             return;
         }
         const nextX = entity.x + dx;
         const nextY = entity.y + dy;
-        if (!this.circleCollides(nextX, nextY, entity.radius, ignoreSoftWalls)) {
+        if (!this.circleCollides(nextX, nextY, entity.radius, ignoreSoftWalls, ignoreBombs)) {
             entity.x = nextX;
             entity.y = nextY;
         }
     }
 
-    circleCollides(x, y, radius, ignoreSoftWalls) {
+    circleCollides(x, y, radius, ignoreSoftWalls, ignoreBombs = ignoreSoftWalls) {
         const minCell = this.pixelToCell(x - radius, y - radius);
         const maxCell = this.pixelToCell(x + radius, y + radius);
         for (let row = minCell.row; row <= maxCell.row; row++) {
@@ -220,7 +230,7 @@ export class EntitySystem {
                 }
             }
         }
-        if (!ignoreSoftWalls) {
+        if (!ignoreBombs) {
             for (const bomb of this.bombs) {
                 if (!bomb.ignorePlayer && this.entityTouchesCell({ x, y, radius }, bomb)) {
                     return true;

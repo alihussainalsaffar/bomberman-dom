@@ -21,7 +21,7 @@ const controls = [
     width: 60,
     height: 60,
     alt: 'Space key',
-    label: 'To explode a bomb'
+    label: 'To explode your bombs (Detonator power-up)'
   },
   {
     image: '/images/s-key.png',

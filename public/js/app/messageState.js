@@ -9,7 +9,11 @@ export class MessageState {
         return {
             maxBombs: 1,
             flameLength: 1,
-            speed: this.config.playerSpeed
+            speed: this.config.playerSpeed,
+            bombPass: false,
+            blockPass: false,
+            bombPush: false,
+            detonator: false
         };
     }
 

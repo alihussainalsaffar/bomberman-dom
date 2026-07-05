@@ -82,6 +82,7 @@ export class MultiplayerSync {
                 moving: false,
                 lives: nextLives,
                 dead: true,
+                ghost: false,
                 deathStartedAt,
                 deathDurationMs: PLAYER_DEATH_ANIMATION_MS,
                 out: true,
@@ -103,6 +104,7 @@ export class MultiplayerSync {
             moving: becameDead ? false : Boolean(message.moving),
             lives: nextLives,
             dead: becameDead,
+            ghost: Boolean(message.ghost),
             deathStartedAt,
             deathDurationMs: becameDead ? PLAYER_DEATH_ANIMATION_MS : 0,
             out: false,
@@ -171,7 +173,8 @@ export class MultiplayerSync {
             moving: this.player.moving,
             lives: this.lives,
             dead: Boolean(this.player.dead),
-            out: this.lives <= 0 || this.state === 'spectating'
+            ghost: Boolean(this.player.ghost),
+            out: this.state === 'spectating' || (this.lives <= 0 && !this.player.ghost)
         });
     }
 

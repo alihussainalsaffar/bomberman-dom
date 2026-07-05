@@ -1,11 +1,13 @@
 import { PLAYER_DEATH_ANIMATION_MS, SAVE_KEY, STAGES } from '../config/constants.js';
-import { POWER_UP_REGISTRY, POWER_UP_TYPES } from '../config/GameRuntimeConfig.js';
+import { distance } from '../utils/helpers.js';
+import { POWER_UP_REGISTRY, pickRandomPowerUpType } from '../config/GameRuntimeConfig.js';
 
 export class PlayerState {
     killPlayer(message) {
         if (!this.canPlayerLoseLife(message)) {
             return;
         }
+        this.dropDeathPowerUp();
         const now = performance.now();
         this.lives = Math.max(0, this.lives - 1);
         this.startPlayerDeath(now);
@@ -22,10 +24,7 @@ export class PlayerState {
             this.state = 'transition';
             this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
             this.transitionAction = () => {
-                this.sendMultiplayerPlayerState(performance.now(), true);
-                this.multiplayer.sendPlayerOut();
-                this.state = 'spectating';
-                this.input.clearPressed();
+                this.becomeGhost();
             };
             return;
         }
@@ -69,6 +68,9 @@ export class PlayerState {
     }
 
     checkPickups() {
+        if (this.player.ghost) {
+            return;
+        }
         const pickupIndex = this.powerUps.findIndex((powerUp) => (
             !this.softWalls.has(this.cellKey(powerUp.col, powerUp.row)) &&
             this.entityTouchesCell(this.player, powerUp)
@@ -89,7 +91,7 @@ export class PlayerState {
         if (this.powerUps.some((powerUp) => powerUp.col === cell.col && powerUp.row === cell.row)) {
             return null;
         }
-        const type = POWER_UP_TYPES[Math.floor(Math.random() * POWER_UP_TYPES.length)];
+        const type = pickRandomPowerUpType();
         return { col: cell.col, row: cell.row, type };
     }
 
@@ -106,6 +108,9 @@ export class PlayerState {
     }
 
     checkDoor() {
+        if (this.player.ghost) {
+            return;
+        }
         if (!this.door.visible || this.enemies.length > 0 || this.stageAdvancePending) {
             return;
         }
@@ -144,6 +149,143 @@ export class PlayerState {
             this.lives = this.config.startingLives;
 
         this.startStage(false);
+    }
+
+    grantTimedAbility(type) {
+        this.powerState[type] = true;
+        this.powerState[`${type}Ms`] = this.config.abilityDurationMs ?? 20000;
+    }
+
+    updateAbilityTimers(dt) {
+        const elapsed = dt * 1000;
+        for (const type of ['bombPass', 'blockPass', 'bombPush', 'detonator']) {
+            if (!this.powerState[type]) {
+                continue;
+            }
+            const key = `${type}Ms`;
+            let left = (this.powerState[key] ?? 0) - elapsed;
+            // never expire while it would trap the player inside a wall or bomb
+            if (left <= 0 && this.isAbilityExpiryBlocked(type)) {
+                left = 250;
+            }
+            if (left <= 0) {
+                this.powerState[type] = false;
+                this.powerState[key] = 0;
+            } else {
+                this.powerState[key] = left;
+            }
+        }
+    }
+
+    isAbilityExpiryBlocked(type) {
+        if (!this.player) {
+            return false;
+        }
+        if (type === 'blockPass') {
+            return this.circleCollides(this.player.x, this.player.y, this.player.radius, false, true);
+        }
+        if (type === 'bombPass') {
+            return this.circleCollides(this.player.x, this.player.y, this.player.radius, true, false);
+        }
+        return false;
+    }
+
+    becomeGhost() {
+        this.player.dead = false;
+        this.player.ghost = true;
+        this.player.moving = false;
+        this.player.invincibleMs = 0;
+        this.state = 'playing';
+        this.input.clearPressed();
+        this.showMessage('GHOST - TOUCH A PLAYER TO REVIVE', 2500);
+        this.sendMultiplayerPlayerState(performance.now(), true);
+    }
+
+    updateGhost() {
+        for (const remote of this.remotePlayers.values()) {
+            if (remote.out || remote.dead || remote.ghost || remote.lives <= 0) {
+                continue;
+            }
+            if (distance(remote, this.player) < remote.radius + this.player.radius) {
+                this.reviveFromGhost();
+                return;
+            }
+        }
+    }
+
+    reviveFromGhost() {
+        this.player.ghost = false;
+        this.lives = 1;
+        this.player.invincibleMs = 1500;
+        this.audio.playSound('powerUp');
+        this.showMessage('REVIVED!', 1500);
+        this.sendMultiplayerPlayerState(performance.now(), true);
+    }
+
+    ghostPermanentDeath() {
+        const now = performance.now();
+        this.player.ghost = false;
+        this.audio.playSound('died');
+        this.showMessage('GHOST DESTROYED', 1500);
+        this.startPlayerDeath(now);
+        this.sendMultiplayerPlayerState(now, true);
+        this.state = 'transition';
+        this.transitionUntil = now + PLAYER_DEATH_ANIMATION_MS;
+        this.transitionAction = () => {
+            this.sendMultiplayerPlayerState(performance.now(), true);
+            this.multiplayer.sendPlayerOut();
+            this.state = 'spectating';
+            this.input.clearPressed();
+        };
+    }
+
+    dropDeathPowerUp() {
+        const cell = this.pixelToCell(this.player.x, this.player.y);
+        const key = this.cellKey(cell.col, cell.row);
+        if (this.isHardWall(cell.col, cell.row) ||
+            this.softWalls.has(key) ||
+            this.powerUps.some((powerUp) => powerUp.col === cell.col && powerUp.row === cell.row)) {
+            return;
+        }
+        const type = this.takeEarnedPowerUpType() ?? pickRandomPowerUpType();
+        const powerUp = { col: cell.col, row: cell.row, type };
+        this.powerUps.push(powerUp);
+        this.invalidateMapDynamicLayer();
+        if (this.mode === 'multiplayer') {
+            this.multiplayer.sendMapUpdate({
+                stageIndex: this.stageIndex,
+                destroyedWalls: [],
+                doorVisible: false,
+                powerUps: [powerUp],
+                removedPowerUps: []
+            });
+        }
+    }
+
+    takeEarnedPowerUpType() {
+        const earned = [];
+        if (this.powerState.maxBombs > 1) earned.push('bomb');
+        if (this.powerState.flameLength > 1) earned.push('flame');
+        if (this.powerState.speed > this.config.playerSpeed) earned.push('speed');
+        if (this.powerState.bombPass) earned.push('bombPass');
+        if (this.powerState.blockPass) earned.push('blockPass');
+        if (this.powerState.bombPush) earned.push('bombPush');
+        if (this.powerState.detonator) earned.push('detonator');
+        if (earned.length === 0) {
+            return null;
+        }
+        const type = earned[Math.floor(Math.random() * earned.length)];
+        if (type === 'bomb') this.powerState.maxBombs--;
+        if (type === 'flame') this.powerState.flameLength--;
+        if (type === 'speed') {
+            this.powerState.speed -= this.config.speedIncrement;
+            if (this.player) this.player.speed = this.powerState.speed;
+        }
+        if (type === 'bombPass' || type === 'blockPass' || type === 'bombPush' || type === 'detonator') {
+            this.powerState[type] = false;
+            this.powerState[`${type}Ms`] = 0;
+        }
+        return type;
     }
 
     saveGame() {

@@ -20,6 +20,9 @@ export class BombSystem {
     }
 
     placeBomb() {
+        if (this.player.ghost) {
+            return;
+        }
         if (this.getOwnBombCount() >= this.powerState.maxBombs) {
             return;
         }
@@ -86,6 +89,92 @@ export class BombSystem {
             flameLength: this.normalizeBombFlameLength(message.flameLength),
             ignorePlayer: message.ownerId === this.multiplayer.playerId
         });
+        this.syncBombFuseClasses();
+    }
+
+    tryPushBomb() {
+        const dir = DIRECTIONS[this.player.direction];
+        if (!dir) {
+            return;
+        }
+        const probe = this.pixelToCell(
+            this.player.x + dir.x * (this.player.radius + 6),
+            this.player.y + dir.y * (this.player.radius + 6)
+        );
+        const bomb = this.bombs.find((item) => (
+            !item.ignorePlayer && item.col === probe.col && item.row === probe.row
+        ));
+        if (bomb) {
+            this.pushBomb(bomb, dir);
+        }
+    }
+
+    pushBomb(bomb, dir) {
+        let col = bomb.col;
+        let row = bomb.row;
+        let steps = 0;
+        while (steps < 12) {
+            const nextCol = col + dir.x;
+            const nextRow = row + dir.y;
+            if (this.isHardWall(nextCol, nextRow) ||
+                this.softWalls.has(this.cellKey(nextCol, nextRow)) ||
+                this.bombs.some((other) => other !== bomb && other.col === nextCol && other.row === nextRow) ||
+                this.isCellOccupiedByCharacter(nextCol, nextRow)) {
+                break;
+            }
+            col = nextCol;
+            row = nextRow;
+            steps++;
+        }
+        if (steps === 0) {
+            return;
+        }
+        bomb.col = col;
+        bomb.row = row;
+        bomb.pushedUntil = performance.now() + 250;
+        this.syncBombFuseClasses();
+        if (this.mode === 'multiplayer' && bomb.id) {
+            this.multiplayer.sendBombMove({ stageIndex: this.stageIndex, id: bomb.id, col, row });
+        }
+    }
+
+    isCellOccupiedByCharacter(col, row) {
+        const centerCell = (entity) => this.pixelToCell(entity.x, entity.y);
+        if (this.player) {
+            const cell = centerCell(this.player);
+            if (cell.col === col && cell.row === row) {
+                return true;
+            }
+        }
+        for (const remote of this.remotePlayers.values()) {
+            if (remote.out || remote.dead) {
+                continue;
+            }
+            const cell = centerCell(remote);
+            if (cell.col === col && cell.row === row) {
+                return true;
+            }
+        }
+        for (const enemy of this.enemies) {
+            const cell = centerCell(enemy);
+            if (cell.col === col && cell.row === row) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    applyMultiplayerBombMove(message) {
+        if (this.mode !== 'multiplayer' || message.stageIndex !== this.stageIndex) {
+            return;
+        }
+        const bomb = this.bombs.find((item) => item.id === message.id);
+        if (!bomb) {
+            return;
+        }
+        bomb.col = message.col;
+        bomb.row = message.row;
+        bomb.pushedUntil = performance.now() + 250;
         this.syncBombFuseClasses();
     }
 
@@ -177,10 +266,33 @@ export class BombSystem {
         }
         this.syncBombFuseClasses();
         this.sendMultiplayerBombHits(bomb, cells);
-        if (cells.some((cell) => this.entityTouchesCell(this.player, cell)) &&
-            this.canPlayerLoseLife('YOU DIED')) {
-            this.killPlayer('YOU DIED');
+        if (cells.some((cell) => this.entityTouchesCell(this.player, cell))) {
+            if (this.player.ghost) {
+                this.ghostPermanentDeath();
+            } else if (this.canPlayerLoseLife('YOU DIED') && !this.isTeammateBomb(bomb)) {
+                this.killPlayer('YOU DIED');
+            }
         }
+    }
+
+    isTeammateBomb(bomb) {
+        if (this.mode !== 'multiplayer' || this.isOwnBomb(bomb)) {
+            return false;
+        }
+        return this.isTeammateId(bomb.ownerId);
+    }
+
+    isTeammateId(id) {
+        const mode = this.multiplayer.gameMode;
+        if (mode === 'team') {
+            return true;
+        }
+        if (mode !== '2v2') {
+            return false;
+        }
+        const mine = this.getTeamIndexForPlayerId(this.multiplayer.playerId);
+        const theirs = this.getTeamIndexForPlayerId(id);
+        return Number.isFinite(mine) && mine === theirs;
     }
 
     sendMultiplayerBombHits(bomb, cells) {
@@ -189,6 +301,9 @@ export class BombSystem {
         }
         for (const player of this.remotePlayers.values()) {
             if (player.dead || player.out || player.lives <= 0) {
+                continue;
+            }
+            if (this.isTeammateId(player.id)) {
                 continue;
             }
             if (cells.some((cell) => this.entityTouchesCell(player, cell))) {

@@ -194,6 +194,29 @@ button {
   animation-duration: 260ms;
 }
 
+/* pushed bombs slide to their new cell instead of teleporting */
+.sprite.bomb.pushed {
+  transition: left 140ms linear, top 140ms linear;
+}
+
+.ghost-sprite {
+  z-index: 26;
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ghost-float 1.6s ease-in-out infinite;
+}
+
+@keyframes ghost-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 @keyframes bomb-fuse-pulse {
   0%,
   100% {

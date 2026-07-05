@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <rect width="16" height="16" fill="#101010"/>
+  <rect x="1" y="1" width="14" height="14" fill="#e8641c"/>
+  <rect x="2" y="2" width="12" height="12" fill="#f8a018"/>
+  <!-- bomb -->
+  <path fill="#101010" d="M6 6h4v1H6zM5 7h6v4H5zM6 11h4v1H6z"/>
+  <rect x="9" y="4" width="1" height="2" fill="#101010"/>
+  <rect x="10" y="3" width="1" height="1" fill="#ffdf40"/>
+  <rect x="6" y="8" width="1" height="1" fill="#ffffff"/>
+  <!-- pass arrow through the bomb -->
+  <path fill="#ffffff" d="M2 9h9v1H2z"/>
+  <path fill="#ffffff" d="M11 7h1v1h-1zM12 8h1v1h-1zM13 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1z"/>
+</svg>

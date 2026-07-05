@@ -325,6 +325,11 @@ export class MultiplayerClient {
             return;
         }
 
+        if (message.type === 'bombMove') {
+            this.game.applyMultiplayerBombMove(message);
+            return;
+        }
+
         if (message.type === 'playerHit') {
             this.game.applyMultiplayerPlayerHit(message);
             return;
@@ -495,6 +500,10 @@ export class MultiplayerClient {
 
     sendBombDetonate(detonation) {
         this.send({ type: 'bombDetonate', ...detonation });
+    }
+
+    sendBombMove(move) {
+        this.send({ type: 'bombMove', ...move });
     }
 
     sendPlayerHit(hit) {

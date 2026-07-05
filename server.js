@@ -57,6 +57,7 @@ const contentTypes = {
   '.json': 'application/json; charset=utf-8',
   '.mp3': 'audio/mpeg',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
   '.wav': 'audio/wav'
 };
@@ -306,6 +307,23 @@ function handleClientMessage(client, message) {
         ownerId: client.id,
         stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
         id: bombId
+      });
+    }
+    return;
+  }
+
+  if (message.type === 'bombMove') {
+    const bombId = typeof message.id === 'string' ? message.id : '';
+    const col = Math.trunc(Number(message.col));
+    const row = Math.trunc(Number(message.row));
+    if (bombId && Number.isFinite(col) && Number.isFinite(row)) {
+      broadcast({
+        type: 'bombMove',
+        ownerId: client.id,
+        stageIndex: Math.max(0, Math.trunc(Number(message.stageIndex)) || 0),
+        id: bombId,
+        col,
+        row
       });
     }
     return;
@@ -738,7 +756,8 @@ function cleanPlayerState(message) {
     y: cleanNumber(message.y),
     direction: cleanDirection(message.direction),
     moving: Boolean(message.moving),
-    lives: Math.max(0, Math.min(config.startingLives, Number(message.lives) || 0)),
+    lives: Math.max(0, Math.min(9, Number(message.lives) || 0)),
+    ghost: Boolean(message.ghost),
     out: Boolean(message.out),
     at: Date.now()
   };

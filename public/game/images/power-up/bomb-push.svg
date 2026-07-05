@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <rect width="16" height="16" fill="#101010"/>
+  <rect x="1" y="1" width="14" height="14" fill="#e8641c"/>
+  <rect x="2" y="2" width="12" height="12" fill="#f8a018"/>
+  <!-- bomb on the left -->
+  <path fill="#101010" d="M4 6h3v1H4zM3 7h5v4H3zM4 11h3v1H4z"/>
+  <rect x="6" y="4" width="1" height="2" fill="#101010"/>
+  <rect x="7" y="3" width="1" height="1" fill="#ffdf40"/>
+  <rect x="4" y="8" width="1" height="1" fill="#ffffff"/>
+  <!-- push arrow to the right -->
+  <path fill="#ffffff" d="M9 8h3v2H9z"/>
+  <path fill="#ffffff" d="M12 6h1v1h-1zM13 7h1v1h-1zM14 8h0zM13 8h1v2h-1zM12 10h1v1h-1z"/>
+  <!-- motion lines -->
+  <path fill="#ffffff" d="M9 5h2v1H9zM9 12h2v1H9z"/>
+</svg>

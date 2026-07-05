@@ -340,11 +340,17 @@ export class GameRenderer {
     }
 
     drawPowerUpBox(speedLevel) {
-        this._getPowerUpBar()?.show([
+        const items = [
             `BOMBS ${this.powerState.maxBombs}x`,
             `FLAMES ${this.powerState.flameLength}x`,
             `SPEED ${speedLevel}x`,
-        ]);
+        ];
+        const abilitySecs = (key) => `${Math.max(1, Math.ceil((this.powerState[key] ?? 0) / 1000))}s`;
+        if (this.powerState.bombPass) items.push(`BOMB PASS ${abilitySecs('bombPassMs')}`);
+        if (this.powerState.blockPass) items.push(`BLOCK PASS ${abilitySecs('blockPassMs')}`);
+        if (this.powerState.bombPush) items.push(`PUSH ${abilitySecs('bombPushMs')}`);
+        if (this.powerState.detonator) items.push(`DETONATOR ${abilitySecs('detonatorMs')}`);
+        this._getPowerUpBar()?.show(items);
     }
 
     getSpeedLevel() {
@@ -464,7 +470,8 @@ export class GameRenderer {
 
     drawBomb(bomb) {
         const fuseClass = this.getBombFuseClasses()[this.getBombKey(bomb)] ?? this.getBombFuseClass(bomb);
-        this.drawSprite('bomb', bomb.col, bomb.row, `sprite bomb ${fuseClass}`);
+        const pushed = bomb.pushedUntil && performance.now() < bomb.pushedUntil ? ' pushed' : '';
+        this.drawSprite('bomb', bomb.col, bomb.row, `sprite bomb ${fuseClass}${pushed}`);
     }
 
     drawSprite(type, col, row, className = `sprite ${type}`) {
@@ -541,6 +548,11 @@ export class GameRenderer {
             if (remotePlayer.out) {
                 continue;
             }
+            if (remotePlayer.ghost) {
+                this.drawGhost(remotePlayer);
+                this.drawNameTag(remotePlayer.nickname, remotePlayer.lives, remotePlayer.x, remotePlayer.y - 25);
+                continue;
+            }
             this.drawPlayerEntity(remotePlayer, time, true);
             this.drawNameTag(remotePlayer.nickname, remotePlayer.lives, remotePlayer.x, remotePlayer.y - 25);
         }
@@ -588,8 +600,31 @@ export class GameRenderer {
         });
     }
 
+    drawGhost(entity) {
+        const image = this.assets.ghost;
+        const size = 32;
+        if (image?.complete) {
+            this.addImage(image, entity.x - size / 2, entity.y - 20, size, size, 'entity ghost-sprite');
+            return;
+        }
+        this.addNode('entity ghost-sprite fallback', {
+            left: entity.x - 12,
+            top: entity.y - 16,
+            width: 24,
+            height: 28,
+            backgroundColor: 'rgba(244, 244, 255, 0.6)',
+            borderRadius: '12px 12px 0 0'
+        });
+    }
+
     drawPlayer(time) {
         const nickname = this.mode === 'multiplayer' ? this.multiplayer.getOwnNickname() : 'PLAYER';
+
+        if (this.player.ghost) {
+            this.drawGhost(this.player);
+            this.drawNameTag(nickname, this.lives, this.player.x, this.player.y - 25);
+            return;
+        }
 
         if (this.player.dead) {
             this.drawPlayerDeath(this.player, time);

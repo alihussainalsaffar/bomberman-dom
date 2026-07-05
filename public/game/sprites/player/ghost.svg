@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- classic pixel ghost: white body, wavy tail, dark eyes -->
+  <path fill="#f4f4ff" d="M5 1h6v1H5zM4 2h8v1H4zM3 3h10v9H3z"/>
+  <path fill="#f4f4ff" d="M3 12h2v2H3zM6 12h2v3H6zM9 12h2v2H9zM12 12h1v3h-1z"/>
+  <path fill="#c8c8e8" d="M3 10h10v2H3zM3 12h2v1H3zM6 13h2v2H6zM9 12h2v1H9z"/>
+  <path fill="#20203a" d="M5 5h2v3H5zM9 5h2v3H9z"/>
+  <path fill="#ffffff" d="M5 5h1v1H5zM9 5h1v1H9z"/>
+  <path fill="#8888b8" d="M7 9h2v1H7z"/>
+</svg>
