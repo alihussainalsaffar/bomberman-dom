@@ -4,11 +4,11 @@ import {
   PLAYER_DEATH_FRAME_MS,
   PLAYER_IDLE_FRAME,
   PLAYER_WALK_FRAME_MS,
-  POWER_BAR_HEIGHT,
   getPowerUpAssetKey
 } from '../config/constants.js';
 import { POWER_UP_REGISTRY } from '../config/GameRuntimeConfig.js';
 import { createElement } from '../framework/index.js';
+import { formatClock, formatSecondsLeft } from '../utils/helpers.js';
 import { createPowerUpBar } from '../ui/PowerUpBar.js';
 
 export class GameRenderer {
@@ -267,31 +267,6 @@ export class GameRenderer {
         this.mapDynamicLayerDirty = false;
     }
 
-    draw_power() {
-        const speedLevel = this.getSpeedLevel();
-
-        this.addNode('game-power', {
-            left: 0,
-            top: 0,
-            width: this.config.width,
-            height: POWER_BAR_HEIGHT,
-            backgroundColor: '#f10f0f'
-        });
-
-        this.addText(`BOMBS ${this.powerState.maxBombs}X`, 13, POWER_BAR_HEIGHT / 2, {
-            x: 40,
-            align: 'left'
-        });
-        this.addText(`FLAMES ${this.powerState.flameLength}X`, 13, POWER_BAR_HEIGHT / 2, {
-            x: 140,
-            align: 'left'
-        });
-        this.addText(`SPEED ${speedLevel}X`, 13, POWER_BAR_HEIGHT / 2, {
-            x: 240,
-            align: 'left'
-        });
-    }
-
     drawHud() {
         this.addNode('game-hud', {
             left: 0,
@@ -302,7 +277,7 @@ export class GameRenderer {
         });
         const speedLevel = this.getSpeedLevel();
         if (this.mode === 'multiplayer') {
-            this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 14, 34, { x: 26, align: 'left' });
+            this.addText(`TIME ${formatClock(this.timeLeft)}`, 14, 34, { x: 26, align: 'left' });
             this.addText(`ME ${this.getHudNickname()}`, 14, 34, { x: 150, align: 'left' });
             this.addText(`LIVES ${this.lives}`, 14, 34, { x: 350, align: 'left' });
             this.addText(`SCORE ${this.score}`, 14, 34, { x: 500, align: 'left' });
@@ -311,7 +286,7 @@ export class GameRenderer {
             this.drawPowerUpBox(speedLevel);
             return;
         }
-        this.addText(`TIME ${Math.max(0, Math.ceil(this.timeLeft))}`, 16, 34, { x: 26, align: 'left' });
+        this.addText(`TIME ${formatClock(this.timeLeft)}`, 16, 34, { x: 26, align: 'left' });
         this.addText(`SCORE ${this.score}`, 16, 34, { x: 240, align: 'left' });
         this.addText(`LIVES ${this.lives}`, 16, 34, { x: 500, align: 'left' });
         this.addText(`STAGE ${this.stageIndex + 1}`, 16, 34, { x: 720, align: 'left' });
@@ -345,7 +320,10 @@ export class GameRenderer {
             `FLAMES ${this.powerState.flameLength}x`,
             `SPEED ${speedLevel}x`,
         ];
-        const abilitySecs = (key) => `${Math.max(1, Math.ceil((this.powerState[key] ?? 0) / 1000))}s`;
+        if (this.player?.ghost) {
+            items.unshift(`GHOST ${formatSecondsLeft(this.player.ghostMs)}`);
+        }
+        const abilitySecs = (key) => formatSecondsLeft(this.powerState[key]);
         if (this.powerState.bombPass) items.push(`BOMB PASS ${abilitySecs('bombPassMs')}`);
         if (this.powerState.blockPass) items.push(`BLOCK PASS ${abilitySecs('blockPassMs')}`);
         if (this.powerState.bombPush) items.push(`PUSH ${abilitySecs('bombPushMs')}`);
@@ -388,7 +366,7 @@ export class GameRenderer {
     }
 
     drawMatchOverPopup() {
-        const seconds = Math.max(0, Math.ceil((this.matchRestartAt - Date.now()) / 1000));
+        const restartIn = formatSecondsLeft(this.matchRestartAt - Date.now());
         const panel = {
             x: this.config.width / 2 - 190,
             y: this.config.height / 2 - 130,
@@ -398,15 +376,23 @@ export class GameRenderer {
         this.drawDimmer(0.78);
         this.drawPanel(panel);
         this.drawCenteredText('ALL PLAYERS OUT', 22, panel.y + 56);
-        this.drawCenteredText(`RESTART IN ${seconds}`, 16, panel.y + 92);
+        const statusText = this.matchOverWaiting
+            ? `WAITING FOR RESTART IN ${restartIn}`
+            : `RESTART IN ${restartIn}`;
+        this.drawCenteredText(statusText, 16, panel.y + 92);
         this.drawButtonList(this.getMatchOverButtons(), this.matchOverSelection, 18);
     }
 
     getMatchOverButtons() {
         const x = this.config.width / 2 - 105;
+        if (this.matchOverWaiting) {
+            return [
+                { id: 'quit', label: 'QUIT', x, y: this.config.height / 2 + 22, width: 210, height: 42 }
+            ];
+        }
         return [
-            { label: 'WAIT', x, y: this.config.height / 2 - 6, width: 210, height: 42 },
-            { label: 'QUIT', x, y: this.config.height / 2 + 52, width: 210, height: 42 }
+            { id: 'wait', label: 'WAIT', x, y: this.config.height / 2 - 6, width: 210, height: 42 },
+            { id: 'quit', label: 'QUIT', x, y: this.config.height / 2 + 52, width: 210, height: 42 }
         ];
     }
 
@@ -603,11 +589,17 @@ export class GameRenderer {
     drawGhost(entity) {
         const image = this.assets.ghost;
         const size = 32;
+        const ghostMs = Math.max(0, entity.ghostMs ?? 0);
+        const expiring = ghostMs > 0 && ghostMs <= 5000;
+        const spriteClass = `entity ghost-sprite${expiring ? ' expiring' : ''}`;
+        if (ghostMs > 0) {
+            this.drawGhostTimer(entity, ghostMs, expiring);
+        }
         if (image?.complete) {
-            this.addImage(image, entity.x - size / 2, entity.y - 20, size, size, 'entity ghost-sprite');
+            this.addImage(image, entity.x - size / 2, entity.y - 20, size, size, spriteClass);
             return;
         }
-        this.addNode('entity ghost-sprite fallback', {
+        this.addNode(`${spriteClass} fallback`, {
             left: entity.x - 12,
             top: entity.y - 16,
             width: 24,
@@ -615,6 +607,15 @@ export class GameRenderer {
             backgroundColor: 'rgba(244, 244, 255, 0.6)',
             borderRadius: '12px 12px 0 0'
         });
+    }
+
+    drawGhostTimer(entity, ghostMs, expiring) {
+        this.addNode(`ghost-timer${expiring ? ' expiring' : ''}`, {
+            left: entity.x - 16,
+            top: entity.y - 44,
+            width: 32,
+            height: 12
+        }, formatSecondsLeft(ghostMs));
     }
 
     drawPlayer(time) {

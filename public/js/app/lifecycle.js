@@ -41,6 +41,8 @@ export class GameLifecycle {
         this.multiplayerStageStartedAt = stageStartedAt || Date.now();
         this.matchRestartAt = 0;
         this.stageAdvancePending = false;
+        this.matchResults = null;
+        this.matchOverWaiting = false;
         this.multiplayerHitIds.clear();
         this.lastEnemyStateReceived = performance.now();
         this.stageIndex = stageIndex ?? 0;
@@ -73,7 +75,13 @@ export class GameLifecycle {
             this.lastEnemyStateReceived = performance.now();
             this.syncMultiplayerClock();
         }
-        this.showMessage(`STAGE ${this.stageIndex + 1}`, 1400);
+        const isFinalStage = this.stageIndex === STAGES.length - 1;
+        this.showMessage(
+            isFinalStage
+                ? (this.mode === 'multiplayer' ? 'FINAL STAGE - RACE TO THE DOOR' : 'FINAL STAGE')
+                : `STAGE ${this.stageIndex + 1}`,
+            1400
+        );
         this.input.clearPressed();
         this.audio.stopMusic();
         this.audio.playSound('levelStart');
@@ -95,6 +103,7 @@ export class GameLifecycle {
     showMatchOver(message) {
         this.matchRestartAt = message.restartAt || Date.now() + 15000;
         this.matchOverSelection = 0;
+        this.matchOverWaiting = false;
         this.state = 'matchover';
         this.input.clearPressed();
     }
@@ -114,6 +123,7 @@ export class GameLifecycle {
 
         if (message.complete || message.stageIndex >= STAGES.length) {
             this.stageIndex = Math.min(message.stageIndex ?? STAGES.length, STAGES.length - 1);
+            this.matchResults = message.results ?? null;
             this.winnerName = winner;
             this.showMessage(`${winner} WINS`, 1800);
             this.state = 'complete';
@@ -140,6 +150,10 @@ export class GameLifecycle {
     }
 
     getStageWinnerText(message) {
+        const resultWinners = message.results?.winners;
+        if (message.complete && Array.isArray(resultWinners) && resultWinners.length > 0) {
+            return resultWinners.filter(Boolean).join(' AND ');
+        }
         if (this.multiplayer.gameMode === 'team' || this.multiplayer.gameMode === '2v2') {
             const winners = Array.isArray(message.winners) && message.winners.length > 0
                 ? message.winners

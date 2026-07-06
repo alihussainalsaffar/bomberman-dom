@@ -50,7 +50,7 @@ The game is one class composed from focused mixin modules (`applyMixin` merges t
 ```
 public/js/
   bootstrap.js         page shell (renders through the framework)
-  main.js              entry point, re-exports startBombermanGame
+  main.js              entry point, startBomberGame() builds and starts the game
   app/                 game class core: loop, lifecycle, viewport, map factory
   game/                gameplay mixins: bombs, entities, player state, sync, flow
   render/              DOM renderer (static/dynamic layers, HUD)

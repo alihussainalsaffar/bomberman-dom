@@ -18,6 +18,7 @@ export const GAME_RUNTIME_CONFIG = {
     explosionMs: 480,
     powerUpDropChance: 0.35,
     abilityDurationMs: 20000,
+    ghostDurationMs: 20000,
     startCell: { col: 1, row: 1, direction: 'down' },
     multiplayerStartCells: [
         { col: 1, row: 1, direction: 'down' },

@@ -1,5 +1,5 @@
 import { PLAYER_DEATH_ANIMATION_MS, SAVE_KEY, STAGES } from '../config/constants.js';
-import { distance } from '../utils/helpers.js';
+import { distance, formatSecondsLeft } from '../utils/helpers.js';
 import { POWER_UP_REGISTRY, pickRandomPowerUpType } from '../config/GameRuntimeConfig.js';
 
 export class PlayerState {
@@ -191,17 +191,25 @@ export class PlayerState {
     }
 
     becomeGhost() {
+        const ghostMs = this.config.ghostDurationMs ?? 20000;
         this.player.dead = false;
         this.player.ghost = true;
+        this.player.ghostMs = ghostMs;
         this.player.moving = false;
         this.player.invincibleMs = 0;
         this.state = 'playing';
         this.input.clearPressed();
-        this.showMessage('GHOST - TOUCH A PLAYER TO REVIVE', 2500);
+        this.showMessage(`GHOST - TOUCH A PLAYER IN ${formatSecondsLeft(ghostMs)} TO REVIVE`, 2500);
         this.sendMultiplayerPlayerState(performance.now(), true);
     }
 
-    updateGhost() {
+    updateGhost(dt) {
+        const ghostMs = this.player.ghostMs ?? (this.config.ghostDurationMs ?? 20000);
+        this.player.ghostMs = Math.max(0, ghostMs - dt * 1000);
+        if (this.player.ghostMs <= 0) {
+            this.ghostPermanentDeath();
+            return;
+        }
         for (const remote of this.remotePlayers.values()) {
             if (remote.out || remote.dead || remote.ghost || remote.lives <= 0) {
                 continue;
@@ -215,6 +223,7 @@ export class PlayerState {
 
     reviveFromGhost() {
         this.player.ghost = false;
+        this.player.ghostMs = 0;
         this.lives = 1;
         this.player.invincibleMs = 1500;
         this.audio.playSound('powerUp');
@@ -225,6 +234,7 @@ export class PlayerState {
     ghostPermanentDeath() {
         const now = performance.now();
         this.player.ghost = false;
+        this.player.ghostMs = 0;
         this.audio.playSound('died');
         this.showMessage('GHOST DESTROYED', 1500);
         this.startPlayerDeath(now);

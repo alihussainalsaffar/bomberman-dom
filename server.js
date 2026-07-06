@@ -8,31 +8,18 @@ const root = process.cwd();
 const publicRoot = join(root, 'public');
 const websocketGuid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
+// shared timing so the three modes can never drift apart
+const lobbyTimingDefaults = {
+  waitMs: 20000,
+  countdownMs: 10000,
+  restartMs: 15000,
+  startingLives: 3
+};
+
 const lobbyConfigs = {
-  multiplayer: {
-    minPlayers: 2,
-    maxPlayers: 4,
-    waitMs: 20000,
-    countdownMs: 10000,
-    restartMs: 15000,
-    startingLives: 3
-  },
-  team: {
-    minPlayers: 1,
-    maxPlayers: 2,
-    waitMs: 20000,
-    countdownMs: 10000,
-    restartMs: 15000,
-    startingLives: 3
-  },
-  '2v2': {
-    minPlayers: 4,
-    maxPlayers: 4,
-    waitMs: 20000,
-    countdownMs: 10000,
-    restartMs: 15000,
-    startingLives: 3
-  }
+  multiplayer: { ...lobbyTimingDefaults, minPlayers: 2, maxPlayers: 4 },
+  team: { ...lobbyTimingDefaults, minPlayers: 1, maxPlayers: 2 },
+  '2v2': { ...lobbyTimingDefaults, minPlayers: 4, maxPlayers: 4 }
 };
 
 const clients = new Map();
@@ -44,7 +31,8 @@ const lobby = {
   gameSeed: '',
   gameStageIndex: 0,
   stageStartedAt: 0,
-  restartAt: 0
+  restartAt: 0,
+  stageWins: {}
 };
 let lobbyTicker = null;
 let matchRestartTimer = null;
@@ -248,6 +236,12 @@ function handleClientMessage(client, message) {
   }
 
   if (message.type === 'chat') {
+    const now = Date.now();
+    // light flood guard: at most ~3 chat messages per second per client
+    if (now - (client.lastChatAt || 0) < 350) {
+      return;
+    }
+    client.lastChatAt = now;
     const text = cleanMessage(message.text);
     if (text) {
       broadcast({
@@ -441,6 +435,7 @@ function removeClient(client) {
     lobby.gameStageIndex = 0;
     lobby.stageStartedAt = 0;
     lobby.restartAt = 0;
+    lobby.stageWins = {};
     clearMatchRestartTimer();
     stopLobbyTicker();
     return;
@@ -486,6 +481,7 @@ function startMatch(now = Date.now()) {
   lobby.gameStageIndex = 0;
   lobby.stageStartedAt = now;
   lobby.restartAt = 0;
+  lobby.stageWins = {};
 
   for (const client of getJoinedClients()) {
     client.playerState = {
@@ -715,23 +711,20 @@ function advanceStage(client, message) {
   const expectedStage = lobby.gameStageIndex + 1;
   const complete = requestedStage >= maxStages;
 
-  if (!complete && requestedStage !== expectedStage) {
-    return;
-  }
-
-  if (complete && requestedStage !== expectedStage) {
+  if (requestedStage !== expectedStage) {
     return;
   }
 
   lobby.gameStageIndex = Math.min(expectedStage, maxStages);
   lobby.stageStartedAt = Date.now();
+  lobby.stageWins[client.id] = (lobby.stageWins[client.id] || 0) + 1;
 
   const clearedStage = Math.max(1, Math.trunc(Number(message.clearedStage)) || expectedStage);
-  const teamWinners = lobby.mode === '2v2' ? getTeamPlayersForClient(client) : [];
-  const winners = lobby.mode === 'team'
+  const results = complete ? buildMatchResults() : null;
+  const stageWinners = lobby.mode === 'team'
     ? getJoinedClients().map((joinedClient) => joinedClient.nickname)
-    : teamWinners.length > 0
-      ? teamWinners.map((joinedClient) => joinedClient.nickname)
+    : lobby.mode === '2v2'
+      ? getTeamPlayersForClient(client).map((joinedClient) => joinedClient.nickname)
       : [client.nickname];
   const syncMessage = {
     type: 'stageSync',
@@ -741,12 +734,70 @@ function advanceStage(client, message) {
     winnerTeam: lobby.mode === '2v2'
       ? getTeamIndexForPlayerIndex(getJoinedClients().findIndex((joinedClient) => joinedClient.id === client.id))
       : null,
-    winners,
+    winners: results ? results.winners : stageWinners,
     clearedStage,
-    complete
+    complete,
+    results
   };
 
   broadcast(syncMessage);
+}
+
+// one point per cleared stage: most points wins the match, total score breaks
+// ties, and a remaining tie keeps every tied entry as a winner
+function pickWinners(entries) {
+  const topWins = Math.max(...entries.map((entry) => entry.stageWins));
+  const byWins = entries.filter((entry) => entry.stageWins === topWins);
+  if (byWins.length <= 1) {
+    return byWins;
+  }
+  const topScore = Math.max(...byWins.map((entry) => entry.score));
+  return byWins.filter((entry) => entry.score === topScore);
+}
+
+function buildMatchResults() {
+  const players = getJoinedClients().map((client, index) => ({
+    id: client.id,
+    nickname: client.nickname,
+    teamIndex: getTeamIndexForPlayerIndex(index),
+    stageWins: lobby.stageWins[client.id] || 0,
+    score: client.playerState?.score || 0
+  }));
+
+  if (lobby.mode === '2v2') {
+    const teams = [0, 1].map((teamIndex) => {
+      const members = players.filter((player) => player.teamIndex === teamIndex);
+      return {
+        teamIndex,
+        label: `TEAM ${teamIndex + 1}`,
+        stageWins: members.reduce((sum, player) => sum + player.stageWins, 0),
+        score: members.reduce((sum, player) => sum + player.score, 0),
+        players: members.map((player) => player.nickname)
+      };
+    });
+    const winningTeams = pickWinners(teams);
+    return {
+      mode: lobby.mode,
+      players,
+      teams,
+      winnerTeams: winningTeams.map((team) => team.teamIndex),
+      winners: winningTeams.flatMap((team) => team.players)
+    };
+  }
+
+  if (lobby.mode === 'team') {
+    return {
+      mode: lobby.mode,
+      players,
+      winners: players.map((player) => player.nickname)
+    };
+  }
+
+  return {
+    mode: lobby.mode,
+    players,
+    winners: pickWinners(players).map((player) => player.nickname)
+  };
 }
 
 function cleanPlayerState(message) {
@@ -757,7 +808,9 @@ function cleanPlayerState(message) {
     direction: cleanDirection(message.direction),
     moving: Boolean(message.moving),
     lives: Math.max(0, Math.min(9, Number(message.lives) || 0)),
+    score: Math.max(0, Math.min(9999999, Math.trunc(Number(message.score)) || 0)),
     ghost: Boolean(message.ghost),
+    ghostMs: Math.max(0, Math.min(120000, Math.round(Number(message.ghostMs) || 0))),
     out: Boolean(message.out),
     at: Date.now()
   };

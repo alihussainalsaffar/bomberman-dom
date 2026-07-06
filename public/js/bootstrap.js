@@ -1,5 +1,5 @@
 import { createApp, createRouter, createStore, createElement } from './framework/index.js';
-import { startBombermanGame } from './main.js';
+import { startBomberGame } from './main.js';
 
 const controls = [
   {
@@ -124,5 +124,5 @@ createApp({
   view: AppShell
 });
 
-await startBombermanGame();
+await startBomberGame();
 store.update({ ready: true });

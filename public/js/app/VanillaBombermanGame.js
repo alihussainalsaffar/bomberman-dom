@@ -126,6 +126,8 @@ class VanillaBombermanGame {
         this.gameWinUI = null;
         this.powerUpBar = null;
         this.winnerName = '';
+        this.matchResults = null;
+        this.matchOverWaiting = false;
         this.leaderboardUI = null;
         window.addEventListener('resize', this.onViewportResize);
         window.addEventListener('orientationchange', this.onViewportResize);

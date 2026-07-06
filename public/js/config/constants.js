@@ -7,7 +7,6 @@ export const DIRECTIONS = {
     left: { x: -1, y: 0 },
     right: { x: 1, y: 0 }
 };
-export const POWER_BAR_HEIGHT = 40;
 export const STAGES = [
     { enemies: 4 },
     { enemies: 5 },

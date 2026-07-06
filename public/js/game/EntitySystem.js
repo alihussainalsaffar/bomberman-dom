@@ -55,7 +55,7 @@ export class EntitySystem {
         this.moveCircle(this.player, dx * this.player.speed * dt, 0, passBlocks, passBombs);
         this.moveCircle(this.player, 0, dy * this.player.speed * dt, passBlocks, passBombs);
         if (ghost) {
-            this.updateGhost();
+            this.updateGhost(dt);
             return;
         }
         if (this.powerState.bombPush && this.player.moving) {

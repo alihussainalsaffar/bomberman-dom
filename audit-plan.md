@@ -8,7 +8,7 @@ Practical preparation guide for the Bomberman-DOM audit / presentation.
 - Rendering is **100% DOM** — `<div>` / `<img>` elements, no `<canvas>`, no WebGL (grep proves it).
 - The UI is built on **our own framework** in `public/js/framework/` (no React/Vue) — `createElement`, `text`, `createApp`, `createStore`, `createRouter`, `bindEvent`. The node builder was renamed from `h` to `createElement` for clarity.
 - The framework's **event system does not use `addEventListener`** — handlers are bound via native `on*` element properties in `events.js` (mini-framework requirement).
-- One `requestAnimationFrame` loop (`app/gameLoop.js` → `loop()` → `update()` → `render()`); never `setInterval`/`setTimeout` for the game tick. `main.js` is now just the entry point re-exporting from `app/bootstrap.js`.
+- One `requestAnimationFrame` loop (`app/gameLoop.js` → `loop()` → `update()` → `render()`); never `setInterval`/`setTimeout` for the game tick. `main.js` is the entry point: `startBomberGame()` builds the game and performance monitor and starts them.
 - Multiplayer is **2–4 players** over WebSockets (`server.js`), lobby wait **20s** + countdown **10s**.
 
 ---

@@ -205,12 +205,16 @@ export class FlowControl {
             this.quitMultiplayerToMenu();
             return;
         }
-        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up) ||
-            this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
-            this.matchOverSelection = this.matchOverSelection === 0 ? 1 : 0;
+        const buttons = this.getMatchOverButtons();
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.up)) {
+            this.matchOverSelection = (this.matchOverSelection + buttons.length - 1) % buttons.length;
         }
-        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start) && this.matchOverSelection === 1) {
-            this.quitMultiplayerToMenu();
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.down)) {
+            this.matchOverSelection = (this.matchOverSelection + 1) % buttons.length;
+        }
+        if (this.input.wasPressed(GAME_CONTROLS_CONFIG.start) ||
+            this.input.wasPressed(GAME_CONTROLS_CONFIG.menuSelect)) {
+            this.activateMatchOverButton(buttons[this.matchOverSelection]);
         }
     }
 
@@ -220,7 +224,8 @@ export class FlowControl {
         const scaleY = this.config.height / rect.height;
         const x = (event.clientX - rect.left) * scaleX;
         const y = (event.clientY - rect.top) * scaleY;
-        const selectedIndex = this.getMatchOverButtons().findIndex((button) => (
+        const buttons = this.getMatchOverButtons();
+        const selectedIndex = buttons.findIndex((button) => (
             x >= button.x &&
             x <= button.x + button.width &&
             y >= button.y &&
@@ -230,8 +235,19 @@ export class FlowControl {
             return;
         }
         this.matchOverSelection = selectedIndex;
-        if (selectedIndex === 1) {
+        this.activateMatchOverButton(buttons[selectedIndex]);
+    }
+
+    activateMatchOverButton(button) {
+        if (button?.id === 'quit') {
             this.quitMultiplayerToMenu();
+            return;
+        }
+        // WAIT locks into the waiting state; the server restart brings everyone back
+        if (button?.id === 'wait' && !this.matchOverWaiting) {
+            this.matchOverWaiting = true;
+            this.matchOverSelection = 0;
+            this.input.clearPressed();
         }
     }
 

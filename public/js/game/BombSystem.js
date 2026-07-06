@@ -267,9 +267,10 @@ export class BombSystem {
         this.syncBombFuseClasses();
         this.sendMultiplayerBombHits(bomb, cells);
         if (cells.some((cell) => this.entityTouchesCell(this.player, cell))) {
-            if (this.player.ghost) {
+            // friendly fire applies to ghosts too: only non-teammate bombs destroy them
+            if (this.player.ghost && !this.isTeammateBomb(bomb)) {
                 this.ghostPermanentDeath();
-            } else if (this.canPlayerLoseLife('YOU DIED') && !this.isTeammateBomb(bomb)) {
+            } else if (!this.player.ghost && this.canPlayerLoseLife('YOU DIED') && !this.isTeammateBomb(bomb)) {
                 this.killPlayer('YOU DIED');
             }
         }

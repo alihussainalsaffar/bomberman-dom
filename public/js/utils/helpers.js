@@ -44,3 +44,15 @@ export function createSeededRandom(seed) {
 export function distance(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+// HUD countdowns always show whole seconds remaining (20s, 19s, ...)
+export function formatSecondsLeft(ms) {
+    return `${Math.max(0, Math.ceil((Number(ms) || 0) / 1000))}s`;
+}
+
+// long timers render as a clock (3:20) so they can never be mistaken
+// for a short ability countdown
+export function formatClock(totalSeconds) {
+    const seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

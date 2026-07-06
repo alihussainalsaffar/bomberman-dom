@@ -77,6 +77,8 @@ export class ScreenFactories {
             surface:     this.surface,
             winnerName,
             score:       this.score,
+            results:     this.mode === 'multiplayer' ? this.matchResults : null,
+            mode:        this.multiplayer.gameMode,
             onPlayAgain: () => {
                 this.gameWinUI?.destroy();
                 this.gameWinUI = null;

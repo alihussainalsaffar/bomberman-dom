@@ -147,6 +147,10 @@ export class GameLoop {
         this.updateBombs(dt);
         this.updateExplosions(dt);
         this.updateEnemies(dt);
+        // the world keeps running behind the pause overlay, so a ghost keeps expiring
+        if (this.player?.ghost) {
+            this.updateGhost(dt);
+        }
         this.sendMultiplayerPlayerState(time);
     }
 
