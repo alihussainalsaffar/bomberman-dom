@@ -1,5 +1,5 @@
 import { PLAYER_DEATH_ANIMATION_MS, SAVE_KEY, STAGES } from '../config/constants.js';
-import { distance, formatSecondsLeft } from '../utils/helpers.js';
+import { distance, formatCountdown } from '../utils/helpers.js';
 import { POWER_UP_REGISTRY, pickRandomPowerUpType } from '../config/GameRuntimeConfig.js';
 
 export class PlayerState {
@@ -199,7 +199,7 @@ export class PlayerState {
         this.player.invincibleMs = 0;
         this.state = 'playing';
         this.input.clearPressed();
-        this.showMessage(`GHOST - TOUCH A PLAYER IN ${formatSecondsLeft(ghostMs)} TO REVIVE`, 2500);
+        this.showMessage(`GHOST - TOUCH A PLAYER IN ${formatCountdown(ghostMs)} TO REVIVE`, 2500);
         this.sendMultiplayerPlayerState(performance.now(), true);
     }
 

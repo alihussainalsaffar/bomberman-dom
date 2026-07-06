@@ -8,7 +8,7 @@ import {
 } from '../config/constants.js';
 import { POWER_UP_REGISTRY } from '../config/GameRuntimeConfig.js';
 import { createElement } from '../framework/index.js';
-import { formatClock, formatSecondsLeft } from '../utils/helpers.js';
+import { formatClock, formatCountdown } from '../utils/helpers.js';
 import { createPowerUpBar } from '../ui/PowerUpBar.js';
 
 export class GameRenderer {
@@ -321,13 +321,13 @@ export class GameRenderer {
             `SPEED ${speedLevel}x`,
         ];
         if (this.player?.ghost) {
-            items.unshift(`GHOST ${formatSecondsLeft(this.player.ghostMs)}`);
+            items.unshift(`GHOST ${formatCountdown(this.player.ghostMs)}`);
         }
-        const abilitySecs = (key) => formatSecondsLeft(this.powerState[key]);
-        if (this.powerState.bombPass) items.push(`BOMB PASS ${abilitySecs('bombPassMs')}`);
-        if (this.powerState.blockPass) items.push(`BLOCK PASS ${abilitySecs('blockPassMs')}`);
-        if (this.powerState.bombPush) items.push(`PUSH ${abilitySecs('bombPushMs')}`);
-        if (this.powerState.detonator) items.push(`DETONATOR ${abilitySecs('detonatorMs')}`);
+        const abilityTime = (key) => formatCountdown(this.powerState[key]);
+        if (this.powerState.bombPass) items.push(`BOMB PASS ${abilityTime('bombPassMs')}`);
+        if (this.powerState.blockPass) items.push(`BLOCK PASS ${abilityTime('blockPassMs')}`);
+        if (this.powerState.bombPush) items.push(`PUSH ${abilityTime('bombPushMs')}`);
+        if (this.powerState.detonator) items.push(`DETONATOR ${abilityTime('detonatorMs')}`);
         this._getPowerUpBar()?.show(items);
     }
 
@@ -366,7 +366,7 @@ export class GameRenderer {
     }
 
     drawMatchOverPopup() {
-        const restartIn = formatSecondsLeft(this.matchRestartAt - Date.now());
+        const restartIn = formatCountdown(this.matchRestartAt - Date.now());
         const panel = {
             x: this.config.width / 2 - 190,
             y: this.config.height / 2 - 130,
@@ -611,11 +611,11 @@ export class GameRenderer {
 
     drawGhostTimer(entity, ghostMs, expiring) {
         this.addNode(`ghost-timer${expiring ? ' expiring' : ''}`, {
-            left: entity.x - 16,
+            left: entity.x - 22,
             top: entity.y - 44,
-            width: 32,
+            width: 44,
             height: 12
-        }, formatSecondsLeft(ghostMs));
+        }, formatCountdown(ghostMs));
     }
 
     drawPlayer(time) {
