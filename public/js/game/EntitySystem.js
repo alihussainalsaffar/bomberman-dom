@@ -3,7 +3,16 @@ import { GAME_CONTROLS_CONFIG } from '../config/GameRuntimeConfig.js';
 import { distance, randomDirection, shuffle } from '../utils/helpers.js';
 
 export class EntitySystem {
+    enemiesEnabled() {
+        // PvP modes (free-for-all and 2v2) are player-versus-player only;
+        // AI enemies exist in solo and in the co-op TEAM mode
+        return this.mode !== 'multiplayer' || this.multiplayerMode === 'team';
+    }
+
     createEnemies() {
+        if (!this.enemiesEnabled()) {
+            return [];
+        }
         const free = this.getFreeCells()
             .filter((cell) => !this.softWalls.has(this.cellKey(cell.col, cell.row)))
             .filter((cell) => !this.isSafeStartCell(cell.col, cell.row));
@@ -69,6 +78,9 @@ export class EntitySystem {
     }
 
     updateEnemies(dt) {
+        if (!this.enemiesEnabled()) {
+            return;
+        }
         if (this.mode === 'multiplayer' && !this.shouldSimulateEnemies()) {
             this.checkEnemyPlayerCollision();
             return;
@@ -155,7 +167,7 @@ export class EntitySystem {
     }
 
     sendEnemyState(time, force = false) {
-        if (this.mode !== 'multiplayer' || !this.shouldSimulateEnemies()) {
+        if (this.mode !== 'multiplayer' || !this.enemiesEnabled() || !this.shouldSimulateEnemies()) {
             return;
         }
         if (!force && time - this.lastEnemyStateSent < 100) {
@@ -179,6 +191,7 @@ export class EntitySystem {
 
     applyEnemyState(message) {
         if (this.mode !== 'multiplayer' ||
+            !this.enemiesEnabled() ||
             message.id === this.multiplayer.playerId ||
             message.stageIndex !== this.stageIndex) {
             return;

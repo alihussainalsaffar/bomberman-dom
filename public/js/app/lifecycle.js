@@ -134,18 +134,17 @@ export class GameLifecycle {
             return;
         }
 
-        const wasSpectating = this.state === 'spectating' || this.lives <= 0;
         this.stageIndex = message.stageIndex;
         this.multiplayerStageStartedAt = message.stageStartedAt || Date.now();
         this.mapLayout = null;
         this.createRemotePlayersFromLobby();
         this.powerState = this._getDefaultPowerState();
+        // every stage is an independent round: everyone respawns with full
+        // lives, including players who were out or spectating
         this.lives = this.config.startingLives;
+        this.multiplayer.outSent = false;
         this.startStage(false);
         this.syncMultiplayerClock();
-        if (wasSpectating) {
-            this.state = 'spectating';
-        }
         this.showMessage(`${winner} WON STAGE ${clearedStage}`, 1600);
     }
 

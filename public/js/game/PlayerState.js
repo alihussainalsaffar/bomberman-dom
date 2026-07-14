@@ -111,7 +111,12 @@ export class PlayerState {
         if (this.player.ghost) {
             return;
         }
-        if (!this.door.visible || this.enemies.length > 0 || this.stageAdvancePending) {
+        if (!this.door.visible || this.stageAdvancePending) {
+            return;
+        }
+        // PvP modes have no AI enemies: the door is active as soon as it is
+        // uncovered; solo and co-op TEAM still require clearing every enemy
+        if (this.enemiesEnabled() && this.enemies.length > 0) {
             return;
         }
         if (!this.entityTouchesCell(this.player, this.door)) {

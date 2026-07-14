@@ -719,6 +719,19 @@ function advanceStage(client, message) {
   lobby.stageStartedAt = Date.now();
   lobby.stageWins[client.id] = (lobby.stageWins[client.id] || 0) + 1;
 
+  // every stage is an independent round: refill lives and clear the out
+  // flag for everyone so the new stage starts with a full respawn
+  if (!complete) {
+    const config = getLobbyConfig();
+    for (const joinedClient of getJoinedClients()) {
+      joinedClient.playerState = {
+        ...(joinedClient.playerState ?? {}),
+        lives: config.startingLives,
+        out: false
+      };
+    }
+  }
+
   const clearedStage = Math.max(1, Math.trunc(Number(message.clearedStage)) || expectedStage);
   const results = complete ? buildMatchResults() : null;
   const stageWinners = lobby.mode === 'team'
